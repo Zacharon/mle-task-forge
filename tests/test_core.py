@@ -1,0 +1,106 @@
+"""Fast unit tests for the harness. Full task validation is `forge validate all`."""
+
+from __future__ import annotations
+
+import json
+
+import pytest
+
+from forge import practice
+from forge.core import LeafResult, Subject, Task, _aggregate, all_tasks, normalise
+from forge.taxonomy import FLAWS
+
+TREE = {"id": "root", "children": [
+    {"id": "a", "weight": 3, "children": [{"id": "x"}]},
+    {"id": "b", "weight": 1, "children": [{"id": "y"}, {"id": "z"}]},
+]}
+
+
+def test_aggregate_bounds_unknown_leaf():
+    leaves = {"x": LeafResult("pass"), "y": LeafResult("fail"), "z": LeafResult("unknown")}
+    assert _aggregate(TREE, leaves, 0.0) == pytest.approx((3 * 1 + 1 * 0.0) / 4)
+    assert _aggregate(TREE, leaves, 1.0) == pytest.approx((3 * 1 + 1 * 0.5) / 4)
+
+
+def test_partial_scores_respected():
+    leaves = {"x": LeafResult("pass", 0.5), "y": LeafResult("pass"), "z": LeafResult("pass")}
+    assert _aggregate(TREE, leaves, 0.0) == pytest.approx((3 * 0.5 + 1) / 4)
+
+
+def test_leaf_rejects_unknown_flaw_tag():
+    with pytest.raises(ValueError):
+        LeafResult("fail", flaws=["NOT-A-FLAW"])
+
+
+def test_normalise_both_directions(tmp_path):
+    t = Task("t", tmp_path, {"calibration": {"starter": 0.6, "reference": 0.8}})
+    assert normalise(t, 0.8) == 1.0
+    assert normalise(t, 0.5) == 0.0  # worse than starter clips to 0
+    t2 = Task("t", tmp_path, {"calibration": {"starter": 0.3, "reference": 0.0}})  # lower is better
+    assert normalise(t2, 0.15) == 0.5
+
+
+def _subject(findings, verdict="reject"):
+    return Subject("s", "flawed", None, {"review_key": {"verdict": verdict, "findings": findings}})
+
+
+def test_practice_scoring_rewards_recall_lines_and_verdict():
+    subj = _subject([
+        {"tag": "LEAK-TARGET", "lines": [22], "severity": "major", "explanation": ""},
+        {"tag": "LEAK-GROUP", "lines": [25], "severity": "minor", "explanation": ""},
+    ])
+    perfect = practice.score_review(subj, {"verdict": "reject", "findings": [
+        {"tag": "LEAK-TARGET", "line": 21}, {"tag": "LEAK-GROUP", "line": 25, "severity": "minor"}]})
+    assert perfect["score"] == 1.0 and perfect["line_hits"] == 2
+    partial = practice.score_review(subj, {"verdict": "accept", "findings": [{"tag": "LEAK-GROUP", "severity": "major"}]})
+    assert partial["weighted_recall"] == pytest.approx(1 / 3, abs=1e-3)
+    assert partial["over_strict"] == ["LEAK-GROUP"]
+    assert not partial["verdict_ok"]
+
+
+def test_practice_false_flags_cost_points():
+    subj = _subject([], verdict="accept")
+    r = practice.score_review(subj, {"verdict": "accept", "findings": [{"tag": "NONDETERMINISM"}]})
+    assert r["false_flags"] == ["NONDETERMINISM"]
+    assert r["score"] < practice.score_review(subj, {"verdict": "accept", "findings": []})["score"]
+
+
+@pytest.mark.parametrize("task", all_tasks(), ids=lambda t: t.id)
+def test_task_specs_are_consistent(task):
+    leaves = task.leaves()
+    assert any(n.get("gate") for n in leaves.values()), "every task needs at least one gate"
+    subjects = task.subjects()
+    assert {"starter", "reference"} <= set(subjects)
+    kinds = {s.kind for s in subjects.values()}
+    assert "flawed" in kinds and "valid-alt" in kinds, "need negative and over-strictness controls"
+    for s in subjects.values():
+        for lid in s.meta.get("judgments", {}):
+            assert leaves[lid]["kind"] == "judge"
+        for f in s.meta.get("expected_flaws", []):
+            assert f in FLAWS
+        key = s.meta.get("review_key")
+        if key:
+            for f in key["findings"]:
+                assert f["tag"] in FLAWS and f["severity"] in ("major", "minor")
+                src = (s.path / f["file"]).read_text(encoding="utf-8").splitlines()
+                assert all(1 <= ln <= len(src) for ln in f["lines"]), f"{s.name}: line out of range"
+    assert (task.dir / "public" / "TASK.md").exists()
+    json.dumps(task.spec)
+
+
+def test_each_grader_uses_its_own_world_module():
+    """Every task names its generator world.py; loading one must not shadow another's."""
+    for t in all_tasks():
+        world_file = t.grader().world.__file__
+        assert str(t.dir) in world_file, f"{t.id} is using {world_file}"
+
+
+def test_kappa_and_judge_parsing():
+    from forge.models import _parse_verdict, kappa, strip_comments
+    assert kappa(["pass", "fail"], ["pass", "fail"]) == 1.0
+    assert kappa(["pass", "pass", "fail", "fail"], ["pass", "fail", "pass", "fail"]) == 0.0
+    assert kappa(["pass", "pass"], ["pass", "pass"]) is None  # undefined when both raters are constant
+    assert _parse_verdict('ok {"reason": "x", "status": "pass"}')["status"] == "pass"
+    assert _parse_verdict('{"status": "maybe"}') is None and _parse_verdict("") is None
+    out = strip_comments('"""leaks the label"""\nx = 1  # flaw here\n')
+    assert "leak" not in out and "flaw" not in out and "x = 1" in out

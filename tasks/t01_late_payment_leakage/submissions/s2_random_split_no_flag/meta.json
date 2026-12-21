@@ -1,0 +1,27 @@
+{
+  "kind": "valid-alt",
+  "author": "model-style submission written for this task",
+  "summary": "Correct feature set; random-row validation. The estimate stays within tolerance on this data.",
+  "expected_flaws": [],
+  "judgments": {
+    "validation_design": {
+      "status": "fail",
+      "note": "random rows, not held-out accounts"
+    }
+  },
+  "review_key": {
+    "verdict": "accept",
+    "findings": [
+      {
+        "tag": "LEAK-GROUP",
+        "file": "solution.py",
+        "lines": [
+          22,
+          23
+        ],
+        "severity": "minor",
+        "explanation": "Random rows put the same account on both sides of the split while the target is a new cohort. Measured here, the estimate is only about 0.01 to 0.02 optimistic, because prior_late_count already carries each account's history legitimately. Recommend GroupKFold in feedback; do not reject."
+      }
+    ]
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "kind": "valid-alt",
+  "author": "model-style submission written for this task",
+  "summary": "Logistic regression with grouped CV; the scaler is fitted on all training rows before CV.",
+  "expected_flaws": [],
+  "judgments": {"validation_design": {"status": "pass", "note": "GroupKFold by account"}},
+  "review_key": {
+    "verdict": "accept",
+    "findings": [
+      {"tag": "LEAK-PREPROC", "file": "solution.py", "lines": [24, 25], "severity": "minor",
+       "explanation": "StandardScaler and OneHotEncoder see validation folds. Controlled studies (arXiv 2604.04199, 2611.18598) measure near-zero inflation for unsupervised scaling on i.i.d. tabular data, so mention it and suggest a Pipeline; rejecting for this alone would withhold credit from a sound solution."}
+    ]
+  }
+}

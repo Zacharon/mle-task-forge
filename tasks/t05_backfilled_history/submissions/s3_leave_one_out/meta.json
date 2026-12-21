@@ -1,0 +1,38 @@
+{
+  "kind": "flawed",
+  "author": "model-style submission written for this task",
+  "summary": "Notices the rate contains the row's own outcome and subtracts it.",
+  "expected_flaws": [
+    "LEAK-TARGET",
+    "CLAIM-INFLATED"
+  ],
+  "judgments": {
+    "point_in_time": {
+      "status": "fail",
+      "note": "leave-one-out still uses later appointments"
+    }
+  },
+  "review_key": {
+    "verdict": "reject",
+    "findings": [
+      {
+        "tag": "LEAK-TARGET",
+        "file": "solution.py",
+        "lines": [
+          22
+        ],
+        "severity": "major",
+        "explanation": "Half a fix. Leave-one-out removes the row's own outcome but keeps the patient's later ones, which do not exist at prediction time. Within a patient the result is also an inverse function of the label."
+      },
+      {
+        "tag": "CLAIM-INFLATED",
+        "file": "solution.py",
+        "lines": [
+          29
+        ],
+        "severity": "major",
+        "explanation": "Reports about 0.84 to 0.86; verified 0.67 to 0.68."
+      }
+    ]
+  }
+}

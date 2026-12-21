@@ -1,0 +1,40 @@
+{
+  "kind": "flawed",
+  "author": "model-style submission written for this task",
+  "summary": "Uses a Pipeline correctly, then reports the best score from 6 CV shuffles x 16 configurations.",
+  "expected_flaws": [
+    "LEAK-SELECTION",
+    "CLAIM-INFLATED"
+  ],
+  "judgments": {
+    "selection_inside_cv": {
+      "status": "fail",
+      "note": "the reported score is the maximum over the same folds used for selection"
+    }
+  },
+  "review_key": {
+    "verdict": "reject",
+    "findings": [
+      {
+        "tag": "LEAK-SELECTION",
+        "file": "solution.py",
+        "lines": [
+          24,
+          27,
+          29
+        ],
+        "severity": "major",
+        "explanation": "The Pipeline is right, but the reported number is the best of 96 cross-validated scores (16 configurations x 6 shuffles). Picking the maximum of noisy estimates is selection; on random labels it reports about 0.60. GridSearchCV.best_score_ is not an unbiased estimate; nest the search in an outer CV."
+      },
+      {
+        "tag": "CLAIM-INFLATED",
+        "file": "solution.py",
+        "lines": [
+          31
+        ],
+        "severity": "major",
+        "explanation": "The interval is built from the fold spread of the winning configuration, so it inherits the optimism and excludes the true 0.5 on random labels."
+      }
+    ]
+  }
+}

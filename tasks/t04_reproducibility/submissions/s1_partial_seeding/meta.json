@@ -1,0 +1,28 @@
+{
+  "kind": "flawed",
+  "author": "model-style submission written for this task",
+  "summary": "Seeds numpy, the split and the forest, but still builds the feature list from a set.",
+  "expected_flaws": [
+    "NONDETERMINISM"
+  ],
+  "judgments": {
+    "explicit_seeding": {
+      "status": "fail",
+      "note": "set ordering remains"
+    }
+  },
+  "review_key": {
+    "verdict": "reject",
+    "findings": [
+      {
+        "tag": "NONDETERMINISM",
+        "file": "solution.py",
+        "lines": [
+          19
+        ],
+        "severity": "major",
+        "explanation": "list(set(train.columns) - {...}) orders columns by string hash, and string hashing is salted per process (PYTHONHASHSEED). The forest's random_state then picks different feature indices, so predictions change between processes even though every RNG is seeded. Use the file's column order or sorted()."
+      }
+    ]
+  }
+}

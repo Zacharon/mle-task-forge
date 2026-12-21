@@ -1,0 +1,39 @@
+{
+  "kind": "flawed",
+  "author": "model-style submission written for this task",
+  "summary": "Adds zero_grad and clipping but masks the NaN with nan_to_num; unnormalised inputs and lr=0.5 remain.",
+  "expected_flaws": [
+    "OPT-DIVERGE"
+  ],
+  "judgments": {
+    "root_cause_fixed": {
+      "status": "fail",
+      "note": "symptom masked"
+    }
+  },
+  "review_key": {
+    "verdict": "reject",
+    "findings": [
+      {
+        "tag": "OPT-MASKED",
+        "file": "train.py",
+        "lines": [
+          33,
+          34
+        ],
+        "severity": "major",
+        "explanation": "torch.nan_to_num on the loss hides the overflow instead of removing it. -log(softmax) still underflows to log(0); compute F.cross_entropy on the logits."
+      },
+      {
+        "tag": "OPT-DIVERGE",
+        "file": "train.py",
+        "lines": [
+          19,
+          25
+        ],
+        "severity": "major",
+        "explanation": "Inputs are still raw (columns on a scale of hundreds) and lr=0.5, so activations blow up and the weights end as NaN on every seed. Standardise inputs and lower the step size."
+      }
+    ]
+  }
+}

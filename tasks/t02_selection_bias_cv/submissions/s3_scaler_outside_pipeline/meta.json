@@ -1,0 +1,27 @@
+{
+  "kind": "valid-alt",
+  "author": "model-style submission written for this task",
+  "summary": "StandardScaler fitted on all rows, then selection and classifier cross-validated together.",
+  "expected_flaws": [],
+  "judgments": {
+    "selection_inside_cv": {
+      "status": "pass",
+      "note": "supervised steps are inside the Pipeline; only the unsupervised scaler is outside"
+    }
+  },
+  "review_key": {
+    "verdict": "accept",
+    "findings": [
+      {
+        "tag": "LEAK-PREPROC",
+        "file": "solution.py",
+        "lines": [
+          20,
+          21
+        ],
+        "severity": "minor",
+        "explanation": "The scaler sees every row, including future validation folds. It uses no labels, and on these data the null-world estimate stays near 0.5 (measured mean 0.515 over 16 worlds), so note it and suggest moving it into the Pipeline. The supervised selection is correctly inside."
+      }
+    ]
+  }
+}

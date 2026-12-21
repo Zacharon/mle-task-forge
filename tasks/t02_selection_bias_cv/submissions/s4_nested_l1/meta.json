@@ -1,0 +1,11 @@
+{
+  "kind": "valid-alt",
+  "author": "model-style submission written for this task",
+  "summary": "Nested CV around an L1 logistic regression search. Different method, honest estimate.",
+  "expected_flaws": [],
+  "judgments": {"selection_inside_cv": {"status": "pass", "note": "C chosen by inner CV inside each outer fold"}},
+  "review_key": {
+    "verdict": "accept",
+    "findings": []
+  }
+}

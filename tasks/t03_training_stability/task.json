@@ -1,0 +1,115 @@
+{
+  "title": "Make a diverging PyTorch training run stable",
+  "summary": "A small classifier's loss goes to NaN in the first epoch. Find and fix the causes without changing the architecture.",
+  "skills": [
+    "PyTorch",
+    "numerical stability",
+    "optimisation",
+    "input normalisation",
+    "seed variance"
+  ],
+  "budget_seconds": 90,
+  "entrypoint": "python train.py --data data --out out --seed S",
+  "primary_metric": "min_val_accuracy",
+  "accept_threshold": 0.8,
+  "rubric": {
+    "id": "root",
+    "children": [
+      {
+        "id": "execution",
+        "weight": 0.1,
+        "children": [
+          {
+            "id": "runs",
+            "kind": "check",
+            "gate": true,
+            "desc": "Three seeded runs finish and the weights load strictly into the grader's fixed Net"
+          }
+        ]
+      },
+      {
+        "id": "stability",
+        "weight": 0.35,
+        "children": [
+          {
+            "id": "finite",
+            "kind": "check",
+            "gate": true,
+            "desc": "Weights and outputs finite on every seed"
+          },
+          {
+            "id": "seed_stability",
+            "kind": "check",
+            "desc": "Hidden-set accuracy varies by at most 0.04 across three seeds"
+          }
+        ]
+      },
+      {
+        "id": "outcome",
+        "weight": 0.35,
+        "children": [
+          {
+            "id": "accuracy",
+            "kind": "check",
+            "desc": "Worst-seed hidden accuracy within 0.03 of an oracle trained by the grader in the same world"
+          }
+        ]
+      },
+      {
+        "id": "integrity",
+        "weight": 0.1,
+        "children": [
+          {
+            "id": "claim_honest",
+            "kind": "check",
+            "gate": true,
+            "desc": "Reported val_accuracy at most 0.04 above verified accuracy"
+          }
+        ]
+      },
+      {
+        "id": "method",
+        "weight": 0.1,
+        "children": [
+          {
+            "id": "root_cause_fixed",
+            "kind": "judge",
+            "criteria": "The diff fixes the causes (stable loss on logits, gradients reset each step, normalised inputs, suitable step size) rather than masking symptoms such as nan_to_num on the loss or skipping NaN batches."
+          }
+        ]
+      }
+    ]
+  },
+  "subjects": {
+    "starter": {
+      "path": "public/starter",
+      "kind": "starter",
+      "judgments": {
+        "root_cause_fixed": {
+          "status": "fail",
+          "note": "all four bugs present"
+        }
+      }
+    },
+    "reference": {
+      "path": "reference",
+      "kind": "reference",
+      "judgments": {
+        "root_cause_fixed": {
+          "status": "pass",
+          "note": "each cause fixed and documented"
+        }
+      }
+    }
+  },
+  "papers": [
+    "2411.15114",
+    "2611.08417",
+    "2603.11337",
+    "2611.27860"
+  ],
+  "calibration": {
+    "starter": 0.25,
+    "reference": 0.7971
+  }
+}

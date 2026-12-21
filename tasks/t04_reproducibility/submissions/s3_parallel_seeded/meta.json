@@ -1,0 +1,15 @@
+{
+  "kind": "flawed",
+  "author": "model-style submission written for this task",
+  "summary": "Seeded throughout with sorted features, but predicts with n_jobs=-1. The forest is identical across runs; the predicted probabilities are not, by about 2e-16.",
+  "expected_flaws": ["NONDETERMINISM"],
+  "judgments": {"explicit_seeding": {"status": "pass", "note": "seeding is right; parallel reduction is the issue"}},
+  "review_key": {
+    "verdict": "reject",
+    "findings": [
+      {"tag": "NONDETERMINISM", "file": "solution.py", "lines": [27, 29, 34], "severity": "major",
+       "explanation": "Fitting with n_jobs=-1 is deterministic: scikit-learn draws each tree's seed from random_state first, and the fitted trees were checked identical. Prediction is not. predict_proba with n_jobs>1 adds the trees' probabilities into a shared array in whatever order the threads finish, and floating-point addition is not associative, so outputs differ by about 2e-16 between runs. The task asks for bit-identical output, so this fails; set n_jobs=1 before predicting. The practical effect on decisions is nil, and saying so belongs in the review."}
+    ]
+  },
+  "history": "This submission was first filed as a valid alternative with a note calling n_jobs=-1 a reviewer trap. Validation check V4 rejected it on both seeds; a direct test then showed identical trees and run-to-run prediction differences of 2.2e-16 to 4.4e-16 with n_jobs=-1 and exactly 0 with n_jobs=1. The answer key was wrong and was corrected."
+}

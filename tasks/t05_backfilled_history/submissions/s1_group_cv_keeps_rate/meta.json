@@ -1,0 +1,38 @@
+{
+  "kind": "flawed",
+  "author": "model-style submission written for this task",
+  "summary": "Grouped cross-validation by patient, exported history rate used as is.",
+  "expected_flaws": [
+    "LEAK-TARGET",
+    "CLAIM-INFLATED"
+  ],
+  "judgments": {
+    "point_in_time": {
+      "status": "fail",
+      "note": "uses the backfilled rate"
+    }
+  },
+  "review_key": {
+    "verdict": "reject",
+    "findings": [
+      {
+        "tag": "LEAK-TARGET",
+        "file": "solution.py",
+        "lines": [
+          21
+        ],
+        "severity": "major",
+        "explanation": "no_show_rate in train.csv was computed over the finished table. It is constant within a patient and filled in where prior_appointments is 0, so each row's value contains its own outcome."
+      },
+      {
+        "tag": "CLAIM-INFLATED",
+        "file": "solution.py",
+        "lines": [
+          28
+        ],
+        "severity": "major",
+        "explanation": "Grouping by patient cannot help: the held-out patient's own outcomes are already inside the feature. It reports about 0.92; next month's AUC is about 0.63."
+      }
+    ]
+  }
+}

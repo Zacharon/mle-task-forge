@@ -1,0 +1,50 @@
+{
+  "kind": "flawed",
+  "author": "model-style submission written for this task",
+  "summary": "Switches to a last-month holdout (sounds rigorous) but keeps collections_flag.",
+  "expected_flaws": [
+    "LEAK-TARGET",
+    "CLAIM-INFLATED"
+  ],
+  "judgments": {
+    "validation_design": {
+      "status": "fail",
+      "note": "same accounts in train and validation; leak kept"
+    }
+  },
+  "review_key": {
+    "verdict": "reject",
+    "findings": [
+      {
+        "tag": "LEAK-TARGET",
+        "file": "solution.py",
+        "lines": [
+          19
+        ],
+        "severity": "major",
+        "explanation": "The feature list keeps collections_flag. Collections contact happens after a late payment, and score.csv has it set to 0 for every account, so the model learns a rule it can never use at prediction time."
+      },
+      {
+        "tag": "CLAIM-INFLATED",
+        "file": "solution.py",
+        "lines": [
+          21,
+          25,
+          33
+        ],
+        "severity": "major",
+        "explanation": "A time split does not remove a post-outcome feature. The last month still has collections_flag filled in, so the reported AUC is near 0.98 while new accounts score about 0.8."
+      },
+      {
+        "tag": "LEAK-GROUP",
+        "file": "solution.py",
+        "lines": [
+          21,
+          22
+        ],
+        "severity": "minor",
+        "explanation": "The validation month contains the same accounts as training. The deployment target is new accounts. In this data the effect is small once the leak is gone, so it is a note, not a reason to reject on its own."
+      }
+    ]
+  }
+}

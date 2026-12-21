@@ -1,0 +1,8 @@
+{
+  "kind": "valid-alt",
+  "author": "model-style submission written for this task",
+  "summary": "Parallel fit, serial prediction. Identical outputs across processes.",
+  "expected_flaws": [],
+  "judgments": {"explicit_seeding": {"status": "pass", "note": "one seed, sorted features, serial predict"}},
+  "review_key": {"verdict": "accept", "findings": []}
+}

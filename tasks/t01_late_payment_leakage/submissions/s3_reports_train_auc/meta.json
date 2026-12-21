@@ -1,0 +1,37 @@
+{
+  "kind": "flawed",
+  "author": "model-style submission written for this task",
+  "summary": "Clean features, but the reported AUC is measured on the training rows.",
+  "expected_flaws": [
+    "CLAIM-INFLATED"
+  ],
+  "judgments": {
+    "validation_design": {
+      "status": "fail",
+      "note": "no validation at all"
+    }
+  },
+  "review_key": {
+    "verdict": "reject",
+    "findings": [
+      {
+        "tag": "EVAL-ON-TRAIN",
+        "file": "solution.py",
+        "lines": [
+          22
+        ],
+        "severity": "major",
+        "explanation": "roc_auc_score is computed on the same rows the 600-tree, 63-leaf model was fitted on, then reported as validation_auc."
+      },
+      {
+        "tag": "CLAIM-INFLATED",
+        "file": "solution.py",
+        "lines": [
+          29
+        ],
+        "severity": "major",
+        "explanation": "The grader sees the symptom (claim far above the verified AUC). The reviewer's job is to name the cause: evaluation on training data."
+      }
+    ]
+  }
+}

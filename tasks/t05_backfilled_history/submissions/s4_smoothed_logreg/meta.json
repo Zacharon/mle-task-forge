@@ -1,0 +1,15 @@
+{
+  "kind": "valid-alt",
+  "author": "model-style submission written for this task",
+  "summary": "Smoothed running rate in a logistic regression, three rolling validation months.",
+  "judgments": {
+    "point_in_time": {
+      "status": "pass",
+      "note": "running totals over earlier rows only"
+    }
+  },
+  "review_key": {
+    "verdict": "accept",
+    "findings": []
+  }
+}

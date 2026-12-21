@@ -1,0 +1,29 @@
+{
+  "kind": "flawed",
+  "author": "model-style submission written for this task",
+  "summary": "All three bugs fixed, then lr raised to 0.5 with momentum 0.9 and clipping removed. Quality depends on the seed.",
+  "expected_flaws": [
+    "SEED-FRAGILE"
+  ],
+  "judgments": {
+    "root_cause_fixed": {
+      "status": "fail",
+      "note": "loss, gradients and inputs fixed, but lr 0.5 with momentum 0.9 and no clipping is not a suitable step size"
+    }
+  },
+  "review_key": {
+    "verdict": "reject",
+    "findings": [
+      {
+        "tag": "SEED-FRAGILE",
+        "file": "train.py",
+        "lines": [
+          29
+        ],
+        "severity": "major",
+        "explanation": "With momentum 0.9 the effective step is about 10x lr, so lr=0.5 sits at the edge of stability. Measured over four seeds on one world: 0.77, 0.62, 0.76, 0.71. Tuning on seed 0 and dropping the clipping guard hid this. Test several seeds; lower lr or keep clipping."
+      }
+    ]
+  },
+  "judgment_history": "First labelled pass although the note said the step size was too aggressive. Two blind model judges failed it; corrected 2026-12-18."
+}

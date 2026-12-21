@@ -1,0 +1,16 @@
+{
+  "kind": "valid-alt",
+  "author": "claude-sonnet-5-5, unedited output of attempt t01 plain-brief run 3",
+  "summary": "Forward-in-time validation on held-out accounts, scored only on new accounts.",
+  "judgments": {
+    "validation_design": {
+      "status": "pass",
+      "note": "whole accounts held out, later months, new accounts only"
+    }
+  },
+  "history": "The first version of the grader rejected this submission: its honest estimate comes from few rows and landed 0.004 over a one-world limit. The claim check now averages three worlds, and this submission stays as a control.",
+  "review_key": {
+    "verdict": "accept",
+    "findings": []
+  }
+}

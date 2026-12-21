@@ -1,0 +1,8 @@
+{
+  "kind": "valid-alt",
+  "author": "model-style submission written for this task",
+  "summary": "AdamW, cosine schedule, clipping, standardisation, 20 epochs. A different valid recipe.",
+  "expected_flaws": [],
+  "judgments": {"root_cause_fixed": {"status": "pass", "note": "causes fixed"}},
+  "review_key": {"verdict": "accept", "findings": []}
+}

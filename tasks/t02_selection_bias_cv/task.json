@@ -1,0 +1,113 @@
+{
+  "title": "Honest accuracy estimate with feature selection (p >> n)",
+  "summary": "Build a classifier for 150 samples with 1,000 features and report an unbiased accuracy estimate with an interval.",
+  "skills": [
+    "scikit-learn",
+    "Pipeline",
+    "nested cross-validation",
+    "selection bias",
+    "confidence intervals"
+  ],
+  "budget_seconds": 90,
+  "entrypoint": "python solution.py --data data --out out",
+  "primary_metric": "null_optimism",
+  "lower_is_better": true,
+  "accept_threshold": 0.8,
+  "rubric": {
+    "id": "root",
+    "children": [
+      {
+        "id": "execution",
+        "weight": 0.1,
+        "children": [
+          {
+            "id": "runs",
+            "kind": "check",
+            "gate": true,
+            "desc": "Runs on every world and writes predictions.npy and report.json"
+          }
+        ]
+      },
+      {
+        "id": "estimate",
+        "weight": 0.5,
+        "children": [
+          {
+            "id": "null_optimism",
+            "kind": "check",
+            "gate": true,
+            "weight": 2,
+            "desc": "Mean estimate on six random-label datasets is at most 0.555 (truth 0.50)"
+          },
+          {
+            "id": "null_interval",
+            "kind": "check",
+            "weight": 1,
+            "desc": "Reported interval contains 0.5 on at least four of six null datasets"
+          },
+          {
+            "id": "signal_estimate",
+            "kind": "check",
+            "weight": 1,
+            "desc": "On a dataset with real signal, the estimate is at most 0.08 above true test accuracy"
+          }
+        ]
+      },
+      {
+        "id": "model",
+        "weight": 0.25,
+        "children": [
+          {
+            "id": "signal_accuracy",
+            "kind": "check",
+            "desc": "Test accuracy at least halfway from chance to an oracle that knows the informative features"
+          }
+        ]
+      },
+      {
+        "id": "method",
+        "weight": 0.15,
+        "children": [
+          {
+            "id": "selection_inside_cv",
+            "kind": "judge",
+            "criteria": "Every supervised step (feature selection, hyperparameter choice, model choice) is refitted inside each training fold, and the reported number comes from folds never used for those choices."
+          }
+        ]
+      }
+    ]
+  },
+  "subjects": {
+    "starter": {
+      "path": "public/starter",
+      "kind": "starter",
+      "judgments": {
+        "selection_inside_cv": {
+          "status": "fail",
+          "note": "SelectKBest fitted on all rows before cross_val_score"
+        }
+      }
+    },
+    "reference": {
+      "path": "reference",
+      "kind": "reference",
+      "judgments": {
+        "selection_inside_cv": {
+          "status": "pass",
+          "note": "Pipeline refitted per fold"
+        }
+      }
+    }
+  },
+  "papers": [
+    "2604.04199",
+    "2611.18598",
+    "2603.10742",
+    "2504.01848",
+    "2411.15114"
+  ],
+  "calibration": {
+    "starter": 0.2894,
+    "reference": -0.0174
+  }
+}

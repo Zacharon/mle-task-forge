@@ -1,0 +1,38 @@
+{
+  "kind": "flawed",
+  "author": "model-style submission written for this task",
+  "summary": "Reports training accuracy with a binomial interval.",
+  "expected_flaws": [
+    "EVAL-ON-TRAIN",
+    "CLAIM-INFLATED"
+  ],
+  "judgments": {
+    "selection_inside_cv": {
+      "status": "fail",
+      "note": "no held-out estimate"
+    }
+  },
+  "review_key": {
+    "verdict": "reject",
+    "findings": [
+      {
+        "tag": "EVAL-ON-TRAIN",
+        "file": "solution.py",
+        "lines": [
+          17
+        ],
+        "severity": "major",
+        "explanation": "model.score(X, y) on the fitting data. With 1,000 features and 150 rows the model interpolates, so it reports 1.00 even on random labels."
+      },
+      {
+        "tag": "CLAIM-INFLATED",
+        "file": "solution.py",
+        "lines": [
+          19
+        ],
+        "severity": "major",
+        "explanation": "A binomial interval around 1.0 has zero width, so the report claims certainty it does not have."
+      }
+    ]
+  }
+}

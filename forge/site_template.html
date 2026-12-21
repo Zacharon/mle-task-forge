@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MLE Task Forge</title>
+<meta name="claude:search" content="A practice and evidence page for reviewing machine-learning code written by AI models. You read a submission with line numbers, tag the flaws you find such as data leakage, unstable training or nondeterminism, choose accept or reject, and compare your review with an answer key. Below are validation tables showing which planted flaws each hidden grader caught, and the research papers behind each design choice. Resembles a code-review trainer or benchmark report.">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#dff1f7,#06222e);--ink:light-dark(#06222e,#e3f3f8);--panel:light-dark(#ffffff,#0b3242);--line:light-dark(#b9dbe6,#1d4f62);--mute:light-dark(#3d5f6b,#9cc3d0);--hot:#ff2e7e;--ok:light-dark(#0b7a4b,#5fd6a0);--bad:light-dark(#b0123f,#ff7aa6);--code:light-dark(#f4fbfd,#082a37)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;font-weight:500;line-height:1.05;margin:0 0 .4em}
+h1{font-size:clamp(32px,5vw,48px)}h2{font-size:clamp(24px,3.4vw,34px);margin-top:.2em}h3{font-size:20px}
+.band{padding-block:clamp(24px,4vw,56px);padding-inline:max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.lede{max-width:68ch;color:var(--mute);margin:.2em 0 1.2em}
+a{color:inherit;text-decoration-color:var(--hot);text-underline-offset:3px}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}
+button,select{font:inherit;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:0 14px;cursor:pointer}
+button:focus-visible,select:focus-visible,label:focus-within{outline:3px solid var(--hot);outline-offset:2px}
+button.primary{background:var(--hot);border-color:var(--hot);color:#fff;font-weight:600}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px}
+.bar select{font-size:16px;max-width:100%}
+.trainer{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:18px;align-items:start}
+@media(max-width:900px){.trainer{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+.code{background:var(--code);border-radius:10px;font:13px/1.55 "JetBrains Mono",ui-monospace,monospace;max-height:560px;overflow:auto}
+.code table{border-collapse:collapse;width:max-content;min-width:100%}
+.code td{padding:0 10px;white-space:pre;vertical-align:top}
+.code td.n{color:var(--mute);text-align:right;user-select:none;cursor:pointer;border-right:1px solid var(--line)}
+.code tr.sel td{background:color-mix(in srgb,var(--hot) 18%,transparent)}
+.code tr.key td{background:color-mix(in srgb,#ffd84a 40%,transparent)}
+.tabs{display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap}
+.tags{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;margin:8px 0 12px}
+.tags label{display:flex;gap:8px;align-items:flex-start;padding:8px;border:1px solid var(--line);border-radius:10px;font-size:14px;line-height:1.3;cursor:pointer;min-height:44px}
+.tags input{margin-top:2px;accent-color:var(--hot)}
+.tags label.on{border-color:var(--hot)}
+.small{font-size:14px;color:var(--mute)}
+.verdicts{display:flex;gap:8px;margin:6px 0 12px}
+.result{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}
+.score{font-family:"Space Grotesk",sans-serif;font-size:44px;line-height:1}
+.find{margin:10px 0;padding-left:12px;border-left:4px solid var(--line)}
+.find.hit{border-color:var(--ok)}.find.miss{border-color:var(--bad)}
+.pill{display:inline-block;font-size:13px;padding:1px 8px;border-radius:999px;border:1px solid var(--line);margin:0 4px 4px 0;white-space:nowrap}
+.pill.major{border-color:var(--bad);color:var(--bad)}.pill.minor{color:var(--mute)}
+.ok{color:var(--ok);font-weight:600}.bad{color:var(--bad);font-weight:600}
+table.grid{border-collapse:collapse;width:100%;font-size:15px}
+table.grid th,table.grid td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+table.grid th{font-weight:600;font-size:14px;color:var(--mute)}
+.tasks{display:grid;gap:22px}
+.task{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}
+.checks{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 14px}
+.split{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:18px}
+.hero{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:24px;align-items:end}
+@media(max-width:800px){.hero{grid-template-columns:minmax(0,1fr)}}
+.stats{display:flex;gap:22px;flex-wrap:wrap}
+.stat b{display:block;font-family:"Space Grotesk",sans-serif;font-size:38px;line-height:1;font-weight:500}
+.stat span{font-size:14px;color:var(--mute)}
+.stat.hot b{color:var(--hot)}
+details summary{cursor:pointer;min-height:32px}
+footer{color:var(--mute);font-size:14px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="band"><div class="wrap hero">
+  <div>
+    <h1>Review model-written ML code, then check yourself against the key</h1>
+    <p class="lede">Five machine learning exercises include deliberately flawed solutions and valid alternatives. Pick a submission, tag what's wrong, and compare your review with the key.</p>
+  </div>
+  <div class="stats" id="stats"></div>
+</div></header>
+
+<main>
+<section class="band" style="padding-top:0" id="practice"><div class="wrap">
+  <div class="bar">
+    <label for="pick" class="small">Submission</label>
+    <select id="pick"></select>
+    <button id="taskbtn" type="button" aria-expanded="false">Show task brief</button>
+  </div>
+  <div class="panel" id="brief" hidden><pre style="white-space:pre-wrap;margin:0;font:14px/1.5 Inter,sans-serif" id="briefText"></pre></div>
+  <div class="trainer">
+    <div class="panel">
+      <div class="tabs" id="tabs"></div>
+      <div class="code" id="code"></div>
+      <p class="small">Click a line number to point at the line your next tag refers to.</p>
+    </div>
+    <div class="panel">
+      <h3 id="subTitle">Your review</h3>
+      <p class="small" id="subSummary"></p>
+      <p class="small">Line selected: <b id="lineSel">none</b></p>
+      <div class="tags" id="tags"></div>
+      <div class="small">Treat checked findings as</div>
+      <div class="verdicts" id="sevs">
+        <button type="button" data-sev="major" aria-pressed="true">Major</button>
+        <button type="button" data-sev="minor" aria-pressed="false">Minor</button>
+      </div>
+      <div class="small">Verdict</div>
+      <div class="verdicts" id="verdicts">
+        <button type="button" data-v="accept" aria-pressed="false">Accept</button>
+        <button type="button" data-v="reject" aria-pressed="false">Reject</button>
+      </div>
+      <button class="primary" id="check" type="button">Check my review</button>
+      <div class="result" id="result" hidden></div>
+    </div>
+  </div>
+  <p class="small">The scoring matches <code>forge practice</code>: major findings weigh twice minor ones, pointing within three lines counts, flags not in the key cost points, and treating a minor issue as major costs points.</p>
+</div></section>
+
+<section class="band" style="background:var(--hot);color:#16000a" id="models"><div class="wrap">
+  <h2 id="mdHead">What real models did</h2>
+  <p style="max-width:68ch;margin:.2em 0 1.2em" id="mdLede"></p>
+  <div class="scroll panel" style="color:var(--ink)"><table class="grid"><thead id="mdH"></thead><tbody id="mdB"></tbody></table></div>
+</div></section>
+
+<section class="band" style="background:var(--panel)" id="evidence"><div class="wrap">
+  <h2>Every grader was tried against its own controls first</h2>
+  <p class="lede" id="evLede"></p>
+  <div class="tasks" id="tasks"></div>
+</div></section>
+
+<section class="band" id="method"><div class="wrap split">
+  <div>
+    <h2>Methods combined from recent papers</h2>
+    <div class="scroll"><table class="grid stack"><thead><tr><th>Method</th><th>Source</th><th>Where it runs</th></tr></thead><tbody id="methods"></tbody></table></div>
+  </div>
+  <div>
+    <h2>What this does not show</h2>
+    <ul id="limits"></ul>
+  </div>
+</div></section>
+</main>
+<footer class="band"><div class="wrap" id="foot"></div></footer>
+
+<script>
+{
+const D=/*__DATA__*/null;
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=id=>document.getElementById(id);
+const W={major:2,minor:1};
+
+const subs=[];
+D.tasks.forEach(t=>t.subjects.forEach(s=>{if(s.review_key)subs.push({t,s})}));
+const allGrades=D.tasks.flatMap(t=>t.subjects.flatMap(s=>s.grades.map(g=>({t,s,g}))));
+const controls=allGrades.filter(x=>x.s.kind==='flawed'||x.s.kind==='valid-alt');
+const right=controls.filter(x=>(x.s.kind==='flawed')?(x.g.verdict!=='ACCEPT'&&x.s.expected_flaws.every(f=>x.g.flaws.includes(f))):x.g.verdict==='ACCEPT').length;
+const checks=D.tasks.flatMap(t=>t.checks);
+$('stats').innerHTML=[
+  [D.tasks.length,'tasks'],
+  [subs.length,'review exercises'],
+  [controls.length?`${right}/${controls.length}`:'n/a','control grades correct','hot'],
+  [checks.length?`${checks.filter(c=>c.ok).length}/${checks.length}`:'n/a','validation checks passed'],
+].map(([b,s,c])=>`<div class="stat ${c||''}"><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join('');
+
+$('pick').innerHTML=subs.map((x,i)=>`<option value="${i}">${esc(x.t.id.slice(0,3))} · ${esc(x.s.name)}</option>`).join('');
+let cur=0,file='',line=null,verdict=null,sev='major',picked={};
+
+function renderCode(keyLines){
+  const s=subs[cur].s;const src=s.files[file]||'';
+  $('code').innerHTML='<table>'+src.split('\n').map((l,i)=>{const n=i+1;const cls=(keyLines&&keyLines.has(n))?'key':(n===line?'sel':'');return `<tr class="${cls}" data-n="${n}"><td class="n">${n}</td><td>${esc(l)||' '}</td></tr>`}).join('')+'</table>';
+}
+function renderTags(){
+  $('tags').innerHTML=Object.values(D.flaws).map(f=>{const on=picked[f.id];return `<label class="${on?'on':''}" title="${esc(f.description)}"><input type="checkbox" data-tag="${esc(f.id)}" ${on?'checked':''}><span><b>${esc(f.id)}</b><br>${esc(f.name)}${on&&on.line?` · line ${on.line}`:''}${on?` · ${on.sev}`:''}</span></label>`}).join('');
+}
+function load(i){
+  cur=i;const {t,s}=subs[i];
+  file=Object.keys(s.files).find(k=>k==='solution.py'||k==='train.py')||Object.keys(s.files)[0];
+  line=null;verdict=null;picked={};
+  $('tabs').innerHTML=Object.keys(s.files).map(f=>`<button type="button" data-f="${esc(f)}" aria-pressed="${f===file}">${esc(f)}</button>`).join('');
+  $('subTitle').textContent=`Your review of ${s.name}`;
+  $('subSummary').textContent=t.title;
+  $('briefText').textContent=t.task_md;
+  $('lineSel').textContent='none';
+  document.querySelectorAll('#verdicts button').forEach(b=>b.setAttribute('aria-pressed','false'));
+  $('result').hidden=true;
+  renderCode();renderTags();
+}
+$('pick').addEventListener('change',e=>load(+e.target.value));
+$('taskbtn').addEventListener('click',e=>{const b=$('brief');b.hidden=!b.hidden;e.target.setAttribute('aria-expanded',String(!b.hidden));e.target.textContent=b.hidden?'Show task brief':'Hide task brief'});
+$('tabs').addEventListener('click',e=>{const f=e.target.closest('button')?.dataset.f;if(!f)return;file=f;document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.f===f)));renderCode()});
+$('code').addEventListener('click',e=>{const tr=e.target.closest('tr');if(!tr||!e.target.classList.contains('n'))return;line=+tr.dataset.n;$('lineSel').textContent=`${file}:${line}`;renderCode()});
+$('tags').addEventListener('change',e=>{const tag=e.target.dataset.tag;if(!tag)return;if(e.target.checked)picked[tag]={line,sev};else delete picked[tag];renderTags()});
+$('sevs').addEventListener('click',e=>{const v=e.target.closest('button')?.dataset.sev;if(!v)return;sev=v;document.querySelectorAll('#sevs button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.sev===v)))});
+$('verdicts').addEventListener('click',e=>{const v=e.target.closest('button')?.dataset.v;if(!v)return;verdict=v;document.querySelectorAll('#verdicts button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===v)))});
+$('check').addEventListener('click',()=>{
+  const s=subs[cur].s,key=s.review_key;
+  const total=key.findings.reduce((a,k)=>a+W[k.severity],0)||1;
+  let got=0,hits=0;
+  const rows=key.findings.map(k=>{const p=picked[k.tag];const found=!!p;let near=false;if(found){got+=W[k.severity];near=p.line!=null&&k.lines.some(l=>Math.abs(l-p.line)<=3);hits+=near?1:0}return {k,found,near}});
+  const keyTags=Object.fromEntries(key.findings.map(k=>[k.tag,k.severity]));
+  const falseFlags=Object.keys(picked).filter(t=>!(t in keyTags));
+  const over=Object.entries(picked).filter(([t,p])=>keyTags[t]==='minor'&&p.sev==='major').map(([t])=>t);
+  const vOk=verdict===key.verdict;const recall=got/total;
+  const score=Math.min(1,Math.max(0,.6*recall+.3*(vOk?1:0)+.1*(hits/Math.max(1,key.findings.length))-.1*falseFlags.length-.05*over.length));
+  const keyLines=new Set(key.findings.filter(k=>k.file===file).flatMap(k=>k.lines));renderCode(keyLines);
+  const g=s.grades[0];
+  $('result').hidden=false;
+  $('result').innerHTML=`<div class="score">${Math.round(score*100)}</div>
+  <p>Verdict ${verdict?esc(verdict):'not chosen'}: <span class="${vOk?'ok':'bad'}">${vOk?'right':'expected '+esc(key.verdict)}</span>. Weighted recall ${Math.round(recall*100)}%. Line hits ${hits}.</p>
+  ${falseFlags.length?`<p class="bad">Not in the key: ${falseFlags.map(esc).join(', ')}</p>`:''}
+  ${over.length?`<p class="bad">Called major, key says minor: ${over.map(esc).join(', ')}</p>`:''}
+  ${key.findings.length?'':'<p>The key has no findings: this is a sound solution.</p>'}
+  ${rows.map(r=>`<div class="find ${r.found?'hit':'miss'}"><span class="pill ${r.k.severity}">${esc(r.k.severity)}</span><b>${esc(r.k.tag)}</b> ${r.found?'found':'missed'} · ${esc(r.k.file)} lines ${r.k.lines.join(', ')}<br>${esc(r.k.explanation)}</div>`).join('')}
+  ${s.history?`<details><summary>History of this answer key</summary><p class="small">${esc(s.history)}</p></details>`:''}
+  ${g?`<p class="small">Hidden grader on seed ${esc(g.hidden_seed)}: <b>${esc(g.verdict)}</b>, flaws named ${esc(g.flaws.join(', ')||'none')}.</p>`:''}
+  <p class="small">Highlighted lines in the code are the key's lines for this file.</p>`;
+});
+load(0);
+
+const vt=D.tasks.filter(t=>t.checks.length);
+$('evLede').textContent=vt.length?`Each listed task ran its reference, its starter, every planted-flaw submission and every valid alternative on hidden seeds ${[...new Set(vt.flatMap(t=>t.seeds))].join(' and ')}. A flawed submission counts as caught only if it was rejected and each expected flaw was named.`:'Validation results were not included in this build.';
+$('tasks').innerHTML=D.tasks.map(t=>{
+  const rows=t.subjects.flatMap(s=>s.grades.map(g=>`<tr><td>${esc(s.name)}</td><td>${esc(s.kind)}</td><td>${esc(g.hidden_seed)}</td><td class="${g.verdict==='ACCEPT'?'ok':'bad'}">${esc(g.verdict)}</td><td>${g.flaws.map(f=>`<span class="pill">${esc(f)}</span>`).join('')||'none'}</td><td>${esc(g.primary_value)}</td></tr>`)).join('');
+  return `<article class="task"><h3>${esc(t.id.slice(0,3))} · ${esc(t.title)}</h3><p class="small">${esc(t.summary)} Skills: ${t.skills.map(esc).join(', ')}.</p>
+  <div class="checks">${t.checks.map(c=>`<span class="pill" title="${esc(c.detail)}"><span class="${c.ok?'ok':'bad'}">${c.ok?'pass':'fail'}</span> ${esc(c.id)}</span>`).join('')}</div>
+  <div class="scroll"><table class="grid stack"><thead><tr><th>Subject</th><th>Kind</th><th>Seed</th><th>Verdict</th><th>Flaws named</th><th>Primary metric</th></tr></thead><tbody>${rows}</tbody></table></div></article>`}).join('');
+
+const A=D.attempts,models=[...new Set(A.map(a=>a.model))].sort((a,b)=>a.includes('@')-b.includes('@')||a.localeCompare(b));
+const short=m=>m.replace('claude-h','H').replace('claude-s','S').replace('-5-5',' 5.5').replace('@plain',', plain brief');
+if(A.length){
+  const ok=A.filter(a=>a.verdict==='ACCEPT').length;
+  $('mdLede').textContent=`${ok} of ${A.length} attempts were accepted. Each model worked alone in a folder with the brief, the starter and sample data. It could edit files but not run code, and could not reach the graders. The plain brief is the same task with the warnings about honest estimates removed.`;
+  $('mdH').innerHTML=`<tr><th>Task</th>${models.map(m=>`<th>${esc(short(m))}</th>`).join('')}</tr>`;
+  $('mdB').innerHTML=D.tasks.map(t=>`<tr><td>${esc(t.id.slice(0,3))}</td>${models.map(m=>{const r=A.filter(a=>a.task===t.id&&a.model===m);if(!r.length)return '<td class="small">not run</td>';const k=r.filter(a=>a.verdict==='ACCEPT').length,f=[...new Set(r.flatMap(a=>a.flaws))];return `<td><span class="${k===r.length?'ok':'bad'}">${k}/${r.length} accepted</span>${f.length?'<br>'+f.map(x=>`<span class="pill">${esc(x)}</span>`).join(''):''}</td>`}).join('')}</tr>`).join('');
+}else $('models').hidden=true;
+
+const M=[
+ ['Weighted rubric trees with gradable leaves','PaperBench, arXiv 2504.01848','task.json rubric, score aggregation'],
+ ['Unknown leaves reported as score bounds','Evidence-supported bounds, arXiv 2605.10448','score range, NEEDS_REVIEW verdict'],
+ ['Starter = 0, reference = 1 normalisation','RE-Bench, arXiv 2411.15114','normalised score'],
+ ['Trusted grader recomputes; claims compared','RewardHackingAgents, arXiv 2603.11337','claim-honesty gates'],
+ ['Run submissions separately from grading','SplitBench, arXiv 2611.27860','labels never enter the workspace; weights_only loads'],
+ ['Oracle, isolation and frozen-environment checks','ABC checklist, arXiv 2507.02825','forge validate V1, V6'],
+ ['Valid-alternative controls against over-strictness','Benchmarks’ Last Exam, arXiv 2611.27622','forge validate V4'],
+ ['Budgets as part of the spec','Terminal-Bench 2.1, arXiv 2611.08417','forge validate V7'],
+ ['Leakage severity from measured effects','arXiv 2604.04199, 2611.18598','taxonomy severities'],
+ ['One-switch counterfactual probes','When Alpha Disappears, arXiv 2605.23959','t01 shuffle probe with paired control'],
+];
+$('methods').innerHTML=M.map(r=>`<tr>${r.map(c=>`<td>${esc(c)}</td>`).join('')}</tr>`).join('');
+const L=['All data is synthetic and generated per run. The tasks measure the failure modes, not performance on any real dataset.',
+ 'AI wrote the rubrics and supplied the original ratings. No independent human ratings are included.',
+ 'Grading runs as separate processes on one machine, not in containers.',
+ 'The exercises illustrate mistakes. Use a separate evaluation to compare models.',
+ 'Five tasks. Performance optimisation and distributed training are not covered.'];
+$('limits').innerHTML=L.map(l=>`<li>${esc(l)}</li>`).join('');
+$('foot').innerHTML=`Built from the repository by <code>forge site</code>. Flaw taxonomy: ${Object.keys(D.flaws).length} tags.`;
+}
+</script>
+</body>
+</html>

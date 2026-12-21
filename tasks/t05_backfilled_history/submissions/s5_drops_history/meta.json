@@ -1,0 +1,12 @@
+{
+  "kind": "flawed",
+  "author": "model-style submission written for this task",
+  "summary": "Honest, but drops the history signal instead of rebuilding it.",
+  "expected_flaws": [],
+  "judgments": {
+    "point_in_time": {
+      "status": "pass",
+      "note": "no history feature is used"
+    }
+  }
+}

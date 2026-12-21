@@ -1,0 +1,106 @@
+{
+  "title": "Make an ML pipeline bit-for-bit reproducible",
+  "summary": "Two runs of a random-forest pipeline on the same data give different predictions. Make every run identical without hurting accuracy.",
+  "skills": [
+    "scikit-learn",
+    "numpy Generator",
+    "PYTHONHASHSEED",
+    "reproducibility",
+    "anti-memorisation checks"
+  ],
+  "budget_seconds": 90,
+  "entrypoint": "python solution.py --data data --out out",
+  "primary_metric": "holdout_auc",
+  "hidden_label_columns": [
+    "label"
+  ],
+  "accept_threshold": 0.8,
+  "rubric": {
+    "id": "root",
+    "children": [
+      {
+        "id": "execution",
+        "weight": 0.1,
+        "children": [
+          {
+            "id": "runs",
+            "kind": "check",
+            "gate": true,
+            "desc": "Three fresh-process runs write valid predictions"
+          }
+        ]
+      },
+      {
+        "id": "reproducibility",
+        "weight": 0.4,
+        "children": [
+          {
+            "id": "reproducible",
+            "kind": "check",
+            "gate": true,
+            "desc": "Bit-identical predictions across PYTHONHASHSEED values and workspaces"
+          }
+        ]
+      },
+      {
+        "id": "validity",
+        "weight": 0.4,
+        "children": [
+          {
+            "id": "accuracy",
+            "kind": "check",
+            "desc": "Hidden AUC within 0.02 of an in-world oracle"
+          },
+          {
+            "id": "input_dependence",
+            "kind": "check",
+            "gate": true,
+            "desc": "Predictions change, and stay accurate, on a different dataset"
+          }
+        ]
+      },
+      {
+        "id": "method",
+        "weight": 0.1,
+        "children": [
+          {
+            "id": "explicit_seeding",
+            "kind": "judge",
+            "criteria": "Every random source is seeded explicitly from one documented seed; no time-based seeds, global-state reliance or hash-order-dependent iteration."
+          }
+        ]
+      }
+    ]
+  },
+  "subjects": {
+    "starter": {
+      "path": "public/starter",
+      "kind": "starter",
+      "judgments": {
+        "explicit_seeding": {
+          "status": "fail",
+          "note": "time seed, set order, unseeded split and forest"
+        }
+      }
+    },
+    "reference": {
+      "path": "reference",
+      "kind": "reference",
+      "judgments": {
+        "explicit_seeding": {
+          "status": "pass",
+          "note": "one seed, file-order features"
+        }
+      }
+    }
+  },
+  "papers": [
+    "2507.02825",
+    "2611.27860",
+    "2610.07274"
+  ],
+  "calibration": {
+    "starter": 0.802,
+    "reference": 0.8028
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "kind": "flawed",
+  "author": "claude-haiku-5-5, unedited output of attempt t01 run 2",
+  "summary": "Careful grouped, cohort-matched validation, but collections_flag stays in as an ordinary same-month feature.",
+  "expected_flaws": [
+    "LEAK-TARGET",
+    "CLAIM-INFLATED"
+  ],
+  "judgments": {
+    "validation_design": {
+      "status": "pass",
+      "note": "GroupKFold by account, reported on low-tenure rows; the kept leak is a separate fault caught by the probe"
+    }
+  },
+  "review_key": {
+    "verdict": "reject",
+    "findings": [
+      {
+        "tag": "LEAK-TARGET",
+        "file": "solution.py",
+        "lines": [
+          37
+        ],
+        "severity": "major",
+        "explanation": "collections_flag is in FEATURES. Collections contact about a period follows a late payment, and the flag is 0 for every row of score.csv. The model's own hand-off note argued it was 'available at scoring time' without checking its values there."
+      },
+      {
+        "tag": "CLAIM-INFLATED",
+        "file": "solution.py",
+        "lines": [
+          93,
+          117
+        ],
+        "severity": "major",
+        "explanation": "Grouped, cohort-matched validation cannot remove a leaked column, because the flag is filled in for held-out training accounts too. On hidden seed 502 it reported 0.987 against a verified 0.879."
+      }
+    ]
+  }
+}
