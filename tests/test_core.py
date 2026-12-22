@@ -187,6 +187,37 @@ def test_t03_names_a_flaw_whenever_the_accuracy_target_is_missed(monkeypatch, ac
     left = iter(accuracies)
     monkeypatch.setattr(grader, "_oracle", lambda *a: 0.80)
     monkeypatch.setattr(grader, "_evaluate", lambda *a: ((acc := next(left)), None, None, acc))
-    ctx = SimpleNamespace(hidden_seed=11, new_workspace=lambda *a: None, run=lambda *a: SimpleNamespace(ok=True), metric=lambda *a: None)
+    ctx = SimpleNamespace(hidden_seed=11, run_seed=5, new_workspace=lambda *a: None, run=lambda *a: SimpleNamespace(ok=True), metric=lambda *a: None)
     leaves = grader.grade(ctx)
     assert [f for name in ("accuracy", "seed_stability") for f in leaves[name].flaws] == flaws
+
+
+def test_t02_labels_do_not_show_which_dataset_is_noise():
+    """Noise datasets were always 75/75 and the real one usually was not, so counting labels found the probe."""
+    task = load_task("t02")
+    task.grader()  # puts the task's hidden folder on the path
+    import importlib
+    world = importlib.import_module("world")
+    runs_at_end = {"null_world": [], "signal_world": []}
+    for seed in range(30):
+        for kind, ends in runs_at_end.items():
+            X, y, _, _ = getattr(world, kind)(seed)
+            assert np.bincount(y).tolist() == [75, 75], (kind, seed)
+            ends.append(int(np.argmax(y[::-1] != y[-1])))
+    assert np.mean(runs_at_end["signal_world"]) < 2, "the order must not show how the balance was made"
+
+
+def test_t03_training_seeds_do_not_come_from_the_hidden_seed(monkeypatch):
+    """The submission sees its training seeds. Made from the hidden seed, they told it which data it would be scored on."""
+    from types import SimpleNamespace
+    grader = load_task("t03").grader()
+    monkeypatch.setattr(grader, "_oracle", lambda *a: 0.80)
+    monkeypatch.setattr(grader, "_evaluate", lambda *a: (0.80, None, None, 0.80))
+
+    def seeds(hidden_seed, run_seed):
+        seen = []
+        grader.grade(SimpleNamespace(hidden_seed=hidden_seed, run_seed=run_seed, new_workspace=lambda *a: None, metric=lambda *a: None,
+                                     run=lambda ws, cmd, *a: seen.append(cmd) or SimpleNamespace(ok=True)))
+        return seen
+    assert seeds(11, 5) == seeds(12, 5)
+    assert seeds(11, 5) != seeds(11, 6)

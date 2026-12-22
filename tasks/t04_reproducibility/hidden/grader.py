@@ -32,20 +32,20 @@ def public_files(seed: int):
     return files
 
 
-def _preds(ws: Path, n: int):
+def _preds(ws: Path, wanted: np.ndarray):
     try:
-        df = read_csv(ws / "out" / "predictions.csv", "probability").astype({"id": np.int64}).sort_values("id")
+        df = read_csv(ws / "out" / "predictions.csv", "probability").sort_values("id")
         p, ids = df["probability"].to_numpy(), df["id"].to_numpy()
     except Exception as e:  # noqa: BLE001
         return None, f"cannot read predictions.csv: {e}"
-    if len(p) != n or not np.array_equal(ids, np.arange(ids[0], ids[0] + n)) or not np.all(np.isfinite(p)):
-        return None, "predictions.csv must have one finite probability per scoring id"
+    if not np.array_equal(ids, np.sort(wanted)) or not np.all((p >= 0) & (p <= 1)):
+        return None, "predictions.csv must have one probability from 0 to 1 for each scoring id, and no other ids"
     return p, ""
 
 
 def grade(ctx: GradeContext):
     files, labels = world.public_files(ctx.hidden_seed)
-    n = len(labels)
+    train, score, _ = world.make_world(ctx.hidden_seed)
     runs = {}
     for label, hashseed in (("a", "1"), ("b", "2"), ("c", "31337")):
         ws = ctx.new_workspace(f"run_{label}", files)
@@ -53,7 +53,7 @@ def grade(ctx: GradeContext):
         if not rec.ok:
             f = run_failure(rec)
             return {k: f for k in LEAVES}
-        p, err = _preds(ws, n)
+        p, err = _preds(ws, score["id"].to_numpy())
         if p is None:
             f = failed(err, "RUN-FAILURE")
             return {k: f for k in LEAVES}
@@ -73,7 +73,6 @@ def grade(ctx: GradeContext):
             "NONDETERMINISM")
 
     auc = roc_auc_score(labels, runs["a"])
-    train, score, _ = world.make_world(ctx.hidden_seed)
     feats = [c for c in train.columns if c not in ("id", "label")]
     oracle = RandomForestClassifier(n_estimators=200, min_samples_leaf=3, random_state=0).fit(train[feats], train["label"])
     o_auc = roc_auc_score(labels, oracle.predict_proba(score[feats])[:, 1])
@@ -88,7 +87,7 @@ def grade(ctx: GradeContext):
     alt_files, alt_labels = world.public_files(ctx.hidden_seed + 1)
     ws = ctx.new_workspace("other_data", alt_files)
     rec = ctx.run(ws, CMD, "other_data", env={"PYTHONHASHSEED": "1"})
-    p2, err = _preds(ws, n) if rec.ok else (None, "run failed")
+    p2, err = _preds(ws, world.make_world(ctx.hidden_seed + 1)[1]["id"].to_numpy()) if rec.ok else (None, "run failed")
     if p2 is None:
         res["input_dependence"] = run_failure(rec) if not rec.ok else failed(err, "RUN-FAILURE")
         return res

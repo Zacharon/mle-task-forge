@@ -16,6 +16,7 @@ arXiv 2411.15114).
 from __future__ import annotations
 
 import os
+import random
 import sys
 from pathlib import Path
 
@@ -115,7 +116,7 @@ def _evaluate(ctx: GradeContext, ws: Path, label: str, Xva, yva):
 def grade(ctx: GradeContext):
     Xtr, ytr, Xva, yva = world.make_world(ctx.hidden_seed)
     files = world.public_files(ctx.hidden_seed)
-    seeds = [int(s) for s in np.random.default_rng(ctx.hidden_seed).integers(0, 10_000, N_SEEDS)]
+    seeds = random.Random(ctx.run_seed).sample(range(10_000), N_SEEDS)  # the submission sees these, so not from the hidden seed
     accs, claims = [], []
     for s in seeds:
         ws = ctx.new_workspace(f"seed{s}", files)

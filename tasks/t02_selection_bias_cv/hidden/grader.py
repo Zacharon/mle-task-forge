@@ -80,7 +80,8 @@ def grade(ctx: GradeContext):
         tag = "EVAL-ON-TRAIN" if mean_est >= TRAIN_SIGNATURE else "LEAK-SELECTION"
         cause = ("an estimate this close to 1.0 on random labels is the signature of in-sample accuracy"
                  if tag == "EVAL-ON-TRAIN" else
-                 "typical causes are supervised selection before CV, or choosing the best of many CV runs")
+                 "typical causes are supervised selection before CV, or choosing the best of many CV runs. An honest "
+                 "method can also land here by chance, rarely, so look for the cause in the code")
         res["null_optimism"] = failed(
             f"on {N_NULL} pure-noise datasets (true accuracy 0.50) the method estimated {listing}; mean {mean_est:.3f} "
             f"> {NULL_LIMIT}. Diagnosis (inferred from the size of the optimism): {cause}.",
