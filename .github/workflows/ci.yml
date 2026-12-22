@@ -1,8 +1,7 @@
 name: ci
 
 on:
-  push:
-    branches: [main]
+  push: # any branch, so work is checked before there is a pull request
   pull_request:
 
 permissions:
