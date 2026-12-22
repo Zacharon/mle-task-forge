@@ -143,7 +143,7 @@ def test_expected_auc_is_the_average_over_draws_of_outcomes(t01_world):
 
 
 def test_t01_pass_mark_separates_a_simple_model_from_the_untuned_booster(t01_world):
-    """The booster was this task's reference and set its own pass mark. One hidden seed; see the README for 30."""
+    """The booster was this task's reference and set its own pass mark. One hidden seed; see docs/T01_PASS_MARK.md for 30."""
     import re
 
     import lightgbm as lgb

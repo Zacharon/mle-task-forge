@@ -108,7 +108,7 @@ def stored(task: Task | None = None) -> list[Path]:
     return sorted(p.parent for p in ATTEMPTS.glob(f"*/{task.id if task else '*'}/run*/attempt.json"))
 
 
-def grade_attempts(tasks: list[Task], log=print) -> list[dict[str, Any]]:
+def grade_attempts(tasks: list[Task], log=print, runner=None) -> list[dict[str, Any]]:
     """Grade every stored attempt. Run n of every model gets the same hidden seed."""
     out = []
     for d in (d for t in tasks for d in stored(t)):
@@ -118,7 +118,7 @@ def grade_attempts(tasks: list[Task], log=print) -> list[dict[str, Any]]:
             g = json.loads(gp.read_text(encoding="utf-8"))
         else:
             task = load_task(rec["task"])
-            g = grade(task, Subject(f"{rec['model']}_run{rec['n']}", "model", d / "code", {}), GRADE_SEED_BASE + rec["n"])
+            g = grade(task, Subject(f"{rec['model']}_run{rec['n']}", "model", d / "code", {}), GRADE_SEED_BASE + rec["n"], runner=runner)
             gp.write_text(json.dumps(g, indent=2), encoding="utf-8")
         out.append(g)
         log(f"{g['subject']:<28} {g['task'][:3]} {g['verdict']:<12} {g['score_lower']:.2f}-{g['score_upper']:.2f} {','.join(g['flaws']) or '-'}")

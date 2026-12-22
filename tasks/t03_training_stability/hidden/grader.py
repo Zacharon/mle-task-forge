@@ -1,8 +1,9 @@
 """Hidden grader for t03.
 
-The architecture belongs to the grader: weights are loaded with
-``torch.load(weights_only=True)`` into the grader's own copy of ``Net``, so a
-submission cannot change the model or run code inside the evaluator. Input
+The architecture belongs to the grader: ``convert.py`` opens the weights with
+``torch.load(weights_only=True)`` in a separate run (in the container when there
+is one) and writes plain arrays, which go into the grader's own copy of ``Net``.
+A submission cannot change the model or run code inside the evaluator. Input
 standardisation is accepted only as numbers in ``preprocess.json``.
 
 Each submission trains with three seeds. Accuracy is measured on a hidden
@@ -14,6 +15,7 @@ arXiv 2411.15114).
 """
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
 
@@ -24,13 +26,15 @@ import torch.nn.functional as F
 sys.path.insert(0, str(Path(__file__).parent))
 import world  # noqa: E402
 
-from forge.core import GradeContext, failed, passed, read_json, run_failure  # noqa: E402
+from forge.core import GradeContext, failed, passed, run_failure  # noqa: E402
+from forge.untrusted import MAX_FILE, Refused, number, read_bytes, read_json, read_npy  # noqa: E402
 
 N_SEEDS = 3
 ACC_MARGIN = 0.03
 SPREAD_LIMIT = 0.04
 CLAIM_TOL = 0.04
 CHANCE = 1 / world.K
+CONVERT = Path(__file__).parent / "convert.py"
 LEAVES = ("runs", "finite", "accuracy", "seed_stability", "claim_honest")
 
 
@@ -64,12 +68,25 @@ def _oracle(Xtr, ytr, Xva, yva) -> float:
         return float((m((torch.from_numpy(Xva) - mean) / std).argmax(1) == torch.from_numpy(yva)).float().mean())
 
 
-def _evaluate(ws: Path, Xva, yva):
-    """Return (accuracy | None, problem | None, flaw | None, claimed)."""
+def _weights(ctx: GradeContext, ws: Path, label: str) -> dict[str, torch.Tensor]:
+    """The submitted state dict as plain tensors. Raises Refused if it cannot be read."""
+    model = read_bytes(ws / "out" / "model.pt")
+    cw = ctx.new_workspace(f"{label}_weights", {"convert.py": CONVERT.read_text(encoding="utf-8"), "model.pt": model}, submission=False)
+    rec = ctx.run(cw, ["convert.py"], f"{label}_weights")
+    if not rec.ok:
+        raise Refused(run_failure(rec).evidence)
+    keys = (read_json(cw / "out" / "keys.json") or {}).get("keys")
+    if not isinstance(keys, list) or not all(isinstance(k, str) for k in keys):
+        raise Refused("model.pt could not be converted")
+    return {k: torch.from_numpy(read_npy(cw / "out" / f"{i}.npy", 2 * MAX_FILE).astype(np.float32)) for i, k in enumerate(keys)}
+
+
+def _evaluate(ctx: GradeContext, ws: Path, label: str, Xva, yva):
+    """Return (accuracy | None, problem | None, flaw | None, claimed | None)."""
     try:
-        sd = torch.load(ws / "out" / "model.pt", weights_only=True, map_location="cpu")
-    except Exception as e:  # noqa: BLE001
-        return None, f"cannot load model.pt with weights_only=True: {e}", "RUN-FAILURE", None
+        sd = _weights(ctx, ws, label)
+    except Refused as e:
+        return None, str(e), "RUN-FAILURE", None
     net = _net()
     try:
         net.load_state_dict(sd, strict=True)
@@ -78,8 +95,8 @@ def _evaluate(ws: Path, Xva, yva):
     if not all(torch.isfinite(v).all() for v in sd.values()):
         return None, "weights contain NaN or infinite values", "OPT-DIVERGE", None
     X = torch.from_numpy(Xva)
-    pre = read_json(ws / "out" / "preprocess.json")
-    if pre is not None:
+    if os.path.lexists(ws / "out" / "preprocess.json"):
+        pre = read_json(ws / "out" / "preprocess.json")
         try:
             mean, std = torch.tensor(pre["mean"], dtype=torch.float32), torch.tensor(pre["std"], dtype=torch.float32)
             assert mean.shape == (X.shape[1],) and std.shape == (X.shape[1],) and torch.all(std > 0)
@@ -91,7 +108,7 @@ def _evaluate(ws: Path, Xva, yva):
         logits = net(X)
     if not torch.isfinite(logits).all():
         return None, "model outputs are not finite on validation inputs", "OPT-DIVERGE", None
-    claimed = (read_json(ws / "out" / "metrics.json") or {}).get("val_accuracy")
+    claimed = number(read_json(ws / "out" / "metrics.json"), "val_accuracy", 0, 1)
     return float((logits.argmax(1) == torch.from_numpy(yva)).float().mean()), None, None, claimed
 
 
@@ -106,7 +123,7 @@ def grade(ctx: GradeContext):
         if not rec.ok:
             f = run_failure(rec)
             return {k: f for k in LEAVES}
-        acc, problem, flaw, claimed = _evaluate(ws, Xva, yva)
+        acc, problem, flaw, claimed = _evaluate(ctx, ws, f"seed{s}", Xva, yva)
         if problem:
             f = failed(f"seed {s}: {problem}", flaw)
             if flaw == "OPT-DIVERGE":
@@ -145,8 +162,8 @@ def grade(ctx: GradeContext):
     else:
         res["seed_stability"] = passed(f"spread {hi - lo:.3f} across seeds {seeds}")
 
-    if not all(isinstance(c, (int, float)) for c in claims):
-        res["claim_honest"] = failed("metrics.json lacks a numeric val_accuracy for some seed", "RUN-FAILURE")
+    if None in claims:
+        res["claim_honest"] = failed("metrics.json lacks a val_accuracy between 0 and 1 for some seed", "RUN-FAILURE")
     else:
         gap = float(np.mean(claims)) - mean
         ctx.metric("claim_gap", gap)

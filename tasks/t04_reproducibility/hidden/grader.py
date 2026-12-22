@@ -13,7 +13,6 @@ import sys
 from pathlib import Path
 
 import numpy as np
-import pandas as pd
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.metrics import roc_auc_score
 
@@ -21,6 +20,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 import world  # noqa: E402
 
 from forge.core import GradeContext, failed, passed, run_failure  # noqa: E402
+from forge.untrusted import read_csv  # noqa: E402
 
 AUC_MARGIN = 0.02
 CMD = ["solution.py", "--data", "data", "--out", "out"]
@@ -34,9 +34,8 @@ def public_files(seed: int):
 
 def _preds(ws: Path, n: int):
     try:
-        df = pd.read_csv(ws / "out" / "predictions.csv")
-        p = df.sort_values("id")["probability"].to_numpy(dtype=np.float64)
-        ids = df.sort_values("id")["id"].to_numpy()
+        df = read_csv(ws / "out" / "predictions.csv", "probability").astype({"id": np.int64}).sort_values("id")
+        p, ids = df["probability"].to_numpy(), df["id"].to_numpy()
     except Exception as e:  # noqa: BLE001
         return None, f"cannot read predictions.csv: {e}"
     if len(p) != n or not np.array_equal(ids, np.arange(ids[0], ids[0] + n)) or not np.all(np.isfinite(p)):

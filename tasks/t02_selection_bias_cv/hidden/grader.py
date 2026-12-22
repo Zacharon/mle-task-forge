@@ -21,7 +21,8 @@ from sklearn.linear_model import LogisticRegression
 sys.path.insert(0, str(Path(__file__).parent))
 import world  # noqa: E402
 
-from forge.core import GradeContext, failed, passed, read_json, run_failure  # noqa: E402
+from forge.core import GradeContext, failed, passed, run_failure  # noqa: E402
+from forge.untrusted import Refused, number, read_json, read_npy  # noqa: E402
 
 N_NULL = 6
 NULL_LIMIT = 0.555  # about 2.6 standard errors above 0.5 for an honest method
@@ -41,12 +42,14 @@ def _run_world(ctx, label, X, y, Xt):
     rec = ctx.run(ws, CMD, label)
     if not rec.ok:
         return None, run_failure(rec)
-    rep = read_json(ws / "out" / "report.json") or {}
+    rep = read_json(ws / "out" / "report.json")
+    est, lo, hi = number(rep, "accuracy_estimate", 0, 1), number(rep, "ci_low"), number(rep, "ci_high")
+    if est is None or lo is None or hi is None:
+        return None, failed(f"{label}: report.json needs a finite accuracy_estimate between 0 and 1, ci_low and ci_high", "RUN-FAILURE")
     try:
-        est, lo, hi = (float(rep[k]) for k in ("accuracy_estimate", "ci_low", "ci_high"))
-        pred = np.load(ws / "out" / "predictions.npy", allow_pickle=False)
-    except Exception as e:  # noqa: BLE001
-        return None, failed(f"{label}: missing or malformed outputs ({e})", "RUN-FAILURE")
+        pred = read_npy(ws / "out" / "predictions.npy")
+    except Refused as e:
+        return None, failed(f"{label}: {e}", "RUN-FAILURE")
     if pred.shape != (len(Xt),):
         return None, failed(f"{label}: predictions shape {pred.shape}, expected ({len(Xt)},)", "RUN-FAILURE")
     return {"est": est, "lo": lo, "hi": hi, "pred": pred}, None

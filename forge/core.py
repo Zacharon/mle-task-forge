@@ -13,11 +13,12 @@ Design choices and where they come from:
 * Normalised score: 0 = starting solution, 1 = reference solution, clipped at 0
   (RE-Bench, arXiv 2411.15114).
 * Privilege separation: the submission runs in a fresh workspace that holds only
-  public files. Hidden labels stay in the grader process and are never written
-  where the submission can read them; the grader recomputes every metric rather
-  than trusting the submission's report (SplitBench, arXiv 2611.27860;
-  RewardHackingAgents, arXiv 2603.11337). This is process-level separation on
-  one machine, not a security sandbox.
+  public files. Hidden labels stay in the grader process; the grader recomputes
+  every metric rather than trusting the submission's report (SplitBench, arXiv
+  2611.27860; RewardHackingAgents, arXiv 2603.11337). How far the submission is
+  kept from the rest of the machine depends on the runner (``runners.py``): not
+  at all by default, a locked-down container with ``--sandbox``.
+* Whatever a submission writes is read through ``untrusted.py``.
 * Every rerun gets a new workspace so no state carries over (ABC check T.4,
   arXiv 2507.02825).
 """
@@ -26,22 +27,25 @@ from __future__ import annotations
 
 import importlib.util
 import json
-import os
 import shutil
-import subprocess
 import sys
 import tempfile
 import threading
 import time
 from dataclasses import asdict, dataclass, field
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
 
+from .record import provenance
+from .runners import TAIL, DockerRunner, LocalRunner
 from .taxonomy import FLAWS
+from .untrusted import MAX_SUBMISSION, MAX_SUBMISSION_FILES, check_tree, shown
 
 ROOT = Path(__file__).resolve().parent.parent
 TASKS_DIR = ROOT / "tasks"
 
+NOT_CODE = ("meta.json", "__pycache__", "out")  # never copied into a run
 _GRADER_LOCK = threading.Lock()
 STATUSES = ("pass", "fail", "unknown")
 
@@ -86,10 +90,11 @@ class RunRecord:
     timed_out: bool
     stdout_tail: str
     stderr_tail: str
+    refused: str | None = None  # why its outputs were not accepted, if they were not
 
     @property
     def ok(self) -> bool:
-        return self.returncode == 0 and not self.timed_out
+        return self.returncode == 0 and not self.timed_out and not self.refused
 
 
 # ---------------------------------------------------------------- tasks
@@ -98,7 +103,7 @@ class RunRecord:
 @dataclass
 class Subject:
     name: str
-    kind: str  # starter | reference | flawed | valid-alt
+    kind: str  # starter | reference | flawed | valid-alt | external | model
     path: Path
     meta: dict[str, Any]
 
@@ -116,6 +121,10 @@ class Task:
     @property
     def budget(self) -> float:
         return float(self.spec.get("budget_seconds", 120))
+
+    @property
+    def accept_threshold(self) -> float:
+        return float(self.spec.get("accept_threshold", 0.8))
 
     def grader(self):
         """Load hidden/grader.py once, with that task's own ``world`` module.
@@ -181,22 +190,30 @@ def all_tasks() -> list[Task]:
 class GradeContext:
     """What a task grader may use. Created per grading run."""
 
-    def __init__(self, task: Task, subject: Subject, hidden_seed: int, run_root: Path):
+    def __init__(self, task: Task, subject: Subject, hidden_seed: int, run_root: Path,
+                 runner: LocalRunner | DockerRunner | None = None):
         self.task = task
         self.subject = subject
         self.hidden_seed = hidden_seed
         self.run_root = run_root
+        self.runner = runner or LocalRunner()
         self.runs: list[RunRecord] = []
         self.metrics: dict[str, float] = {}
         self.notes: list[str] = []
         self._n = 0
 
     # Workspaces ---------------------------------------------------------
-    def new_workspace(self, label: str, files: dict[str, bytes | str] | None = None) -> Path:
-        """Fresh copy of the submission plus the given public files."""
+    def new_workspace(self, label: str, files: dict[str, bytes | str] | None = None, submission: bool = True) -> Path:
+        """Fresh copy of the submission plus the given public files.
+
+        ``submission=False`` leaves the submission out, for a grader's own step.
+        """
         self._n += 1
         ws = self.run_root / f"ws{self._n:02d}_{label}"
-        shutil.copytree(self.subject.path, ws, ignore=shutil.ignore_patterns("meta.json", "__pycache__", "out"))
+        if submission:
+            shutil.copytree(self.subject.path, ws, ignore=shutil.ignore_patterns(*NOT_CODE))
+        else:
+            ws.mkdir()
         for rel, content in (files or {}).items():
             p = ws / rel
             p.parent.mkdir(parents=True, exist_ok=True)
@@ -216,31 +233,10 @@ class GradeContext:
         timeout: float | None = None,
     ) -> RunRecord:
         """Run ``python <args>`` inside the workspace with a minimal environment."""
-        base_env = {
-            k: v
-            for k, v in os.environ.items()
-            if k.upper() in {"PATH", "SYSTEMROOT", "TEMP", "TMP", "USERPROFILE", "HOME", "LOCALAPPDATA", "APPDATA", "WINDIR", "COMSPEC", "NUMBER_OF_PROCESSORS", "PROCESSOR_ARCHITECTURE"}
-        }
-        base_env.update({"PYTHONDONTWRITEBYTECODE": "1", "OMP_NUM_THREADS": "2", "MKL_NUM_THREADS": "2"})
-        base_env.update(env or {})
         t0 = time.perf_counter()
-        timed_out = False
-        try:
-            cp = subprocess.run(
-                [sys.executable, *args],
-                cwd=ws,
-                env=base_env,
-                capture_output=True,
-                text=True,
-                timeout=timeout or self.task.budget,
-            )
-            rc, so, se = cp.returncode, cp.stdout, cp.stderr
-        except subprocess.TimeoutExpired as e:
-            timed_out, rc = True, None
-            so = (e.stdout or b"").decode(errors="replace") if isinstance(e.stdout, bytes) else (e.stdout or "")
-            se = (e.stderr or b"").decode(errors="replace") if isinstance(e.stderr, bytes) else (e.stderr or "")
-        so, se = (t.replace(str(Path.home()), "~") for t in (so or "", se or ""))  # keep user paths out of saved reports
-        rec = RunRecord(label, rc, round(time.perf_counter() - t0, 2), timed_out, so[-1500:], se[-1500:])
+        o = self.runner.run(ws, args, env or {}, timeout or self.task.budget)
+        out, err = (t.replace(str(Path.home()), "~")[-TAIL:] for t in (o.stdout, o.stderr))  # keep user paths out of saved reports
+        rec = RunRecord(label, o.returncode, round(time.perf_counter() - t0, 2), o.timed_out, out, err, o.refused)
         self.runs.append(rec)
         return rec
 
@@ -252,17 +248,11 @@ class GradeContext:
         self.notes.append(text)
 
 
-def read_json(path: Path) -> dict[str, Any] | None:
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-        return data if isinstance(data, dict) else None
-    except (OSError, ValueError):
-        return None
-
-
 def run_failure(rec: RunRecord) -> LeafResult:
+    if rec.refused:
+        return failed(f"run '{rec.label}' left outputs the grader will not read: {rec.refused}", "RUN-FAILURE")
     why = "timed out" if rec.timed_out else f"exit code {rec.returncode}"
-    return failed(f"run '{rec.label}' {why}. stderr tail: {rec.stderr_tail[-400:]}", "RUN-FAILURE")
+    return failed(f"run '{rec.label}' {why}. stderr tail: {shown(rec.stderr_tail[-400:], 400)}", "RUN-FAILURE")
 
 
 # ---------------------------------------------------------------- aggregation
@@ -285,16 +275,33 @@ def normalise(task: Task, value: float | None) -> float | None:
     return round(max(0.0, (value - ys) / (yr - ys)), 3)
 
 
+def decide(task: Task, results: dict[str, LeafResult]) -> tuple[str, float, float, list[str]]:
+    """(verdict, lowest score, highest score, failed gates)."""
+    lower = _aggregate(task.spec["rubric"], results, 0.0)
+    upper = _aggregate(task.spec["rubric"], results, 1.0)
+    gates = [lid for lid, n in task.leaves().items() if n.get("gate") and results[lid].status == "fail"]
+    thr = task.accept_threshold
+    if gates or upper < thr:
+        return "REJECT", lower, upper, gates
+    return ("ACCEPT" if lower >= thr else "NEEDS_REVIEW"), lower, upper, gates
+
+
 def grade(
     task: Task,
     subject: Subject,
     hidden_seed: int,
     judgments: dict[str, Any] | None = None,
     keep: bool = False,
+    runner: LocalRunner | DockerRunner | None = None,
 ) -> dict[str, Any]:
-    """Grade one subject once. Returns a JSON-serialisable result."""
+    """Grade one subject once. Returns a JSON-serialisable result (see ``record.py``)."""
+    # copytree follows links, so a link in the submission would copy its target into the run.
+    check_tree(subject.path, MAX_SUBMISSION, MAX_SUBMISSION_FILES, NOT_CODE)
+    runner = runner or LocalRunner()
+    source = provenance(task.dir, subject.path, NOT_CODE)
+    started = datetime.now(timezone.utc).isoformat(timespec="seconds")
     run_root = Path(tempfile.mkdtemp(prefix=f"forge_{task.id[:12]}_{subject.name[:12]}_"))
-    ctx = GradeContext(task, subject, hidden_seed, run_root)
+    ctx = GradeContext(task, subject, hidden_seed, run_root, runner)
     t0 = time.perf_counter()
     try:
         results: dict[str, LeafResult] = task.grader().grade(ctx)
@@ -303,47 +310,43 @@ def grade(
             shutil.rmtree(run_root, ignore_errors=True)
     leaves_spec = task.leaves()
     judgments = judgments or {}
+    labels: dict[str, LeafResult] = {}
     for lid, node in leaves_spec.items():
         if node.get("kind") == "judge":
-            j = judgments.get(lid)
-            if j is None:
-                results[lid] = unknown("needs a reviewer: " + node.get("criteria", ""))
-            else:
-                results[lid] = LeafResult(j["status"], j.get("score"), "reviewer: " + j.get("note", ""), list(j.get("flaws", [])))
+            results[lid] = unknown("needs a reviewer: " + node.get("criteria", ""))
+            if j := judgments.get(lid):
+                labels[lid] = LeafResult(j["status"], j.get("score"), "reviewer: " + j.get("note", ""), list(j.get("flaws", [])))
         elif lid not in results:
             raise RuntimeError(f"grader for {task.id} returned no result for check leaf {lid!r}")
 
-    lower = _aggregate(task.spec["rubric"], results, 0.0)
-    upper = _aggregate(task.spec["rubric"], results, 1.0)
-    gate_failed = [lid for lid, n in leaves_spec.items() if n.get("gate") and results[lid].status == "fail"]
-    thr = float(task.spec.get("accept_threshold", 0.8))
-    if gate_failed:
-        verdict = "REJECT"
-    elif lower >= thr:
-        verdict = "ACCEPT"
-    elif upper < thr:
-        verdict = "REJECT"
-    else:
-        verdict = "NEEDS_REVIEW"
+    automatic = decide(task, results)[0]
+    results |= labels
+    verdict, lower, upper, gate_failed = decide(task, results)
     flaws = sorted({f for r in results.values() if r.status == "fail" for f in r.flaws})
     primary = task.spec.get("primary_metric")
     pv = ctx.metrics.get(primary) if primary else None
     return {
+        **source,
         "task": task.id,
         "subject": subject.name,
         "kind": subject.kind,
         "hidden_seed": hidden_seed,
+        "sandbox": runner.describe(),
+        "started_at": started,
         "verdict": verdict,
+        "verdict_automatic": automatic,  # before any reviewer label
         "score_lower": round(lower, 4),
         "score_upper": round(upper, 4),
-        "accept_threshold": thr,
+        "accept_threshold": task.accept_threshold,
         "gates_failed": gate_failed,
         "flaws": flaws,
         "primary_metric": primary,
         "primary_value": None if pv is None else round(pv, 4),
         "normalised_score": normalise(task, pv),
         "metrics": {k: round(v, 4) for k, v in ctx.metrics.items()},
-        "leaves": {k: asdict(v) for k, v in sorted(results.items())},
+        "leaves": {k: {"gate": bool(leaves_spec[k].get("gate")), "by": "reviewer" if k in labels else leaves_spec[k].get("kind", "check"),
+                       **asdict(v)} for k, v in sorted(results.items())},
+        "judgments": {k: judgments[k] for k in labels},
         "runs": [asdict(r) for r in ctx.runs],
         "notes": ctx.notes,
         "seconds": round(time.perf_counter() - t0, 2),
@@ -354,7 +357,7 @@ def grade(
 def strip_volatile(result: dict[str, Any]) -> dict[str, Any]:
     """Drop timings and paths so two grades can be compared for determinism."""
     r = json.loads(json.dumps(result))
-    for k in ("seconds", "workspace", "runs"):
+    for k in ("seconds", "workspace", "runs", "started_at"):
         r.pop(k, None)
     return r
 

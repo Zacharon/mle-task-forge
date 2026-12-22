@@ -9,9 +9,12 @@ import sys
 from pathlib import Path
 
 from . import practice as practice_mod
-from .core import ROOT, all_tasks, grade, load_task
+from .core import ROOT, Subject, all_tasks, grade, load_task
 from .feedback import feedback_markdown
+from .record import CannotRecheck, recheck
+from .runners import DockerRunner, SandboxError, build_image
 from .taxonomy import FLAWS
+from .untrusted import Refused
 from .validate import save, validate, write_calibration
 
 
@@ -49,10 +52,7 @@ def _subject(t, name_or_path: str):
         return subs[name_or_path]
     p = Path(name_or_path)
     if p.is_dir():
-        from .core import Subject
-        meta_p = p / "meta.json"
-        meta = json.loads(meta_p.read_text(encoding="utf-8")) if meta_p.exists() else {"kind": "external"}
-        return Subject(p.name, meta.get("kind", "external"), p.resolve(), meta)
+        return Subject(p.resolve().name, "external", p.absolute(), {})  # its own meta.json is not believed
     raise SystemExit(f"no subject or directory {name_or_path!r}; known: {', '.join(subs)}")
 
 
@@ -61,12 +61,47 @@ def cmd_grade(a) -> int:
     subj = _subject(t, a.subject)
     seed = a.hidden_seed if a.hidden_seed is not None else secrets.randbelow(2**31)
     judg = json.loads(Path(a.judgments).read_text(encoding="utf-8")) if a.judgments else None
-    g = grade(t, subj, seed, judgments=judg, keep=a.keep)
+    g = grade(t, subj, seed, judgments=judg, keep=a.keep, runner=DockerRunner() if a.sandbox else None)
     if a.out:
         Path(a.out).parent.mkdir(parents=True, exist_ok=True)
         Path(a.out).write_text(json.dumps(g, indent=2), encoding="utf-8")
     _emit(g, a.json, feedback_markdown(t, g))
     return 0 if g["verdict"] == "ACCEPT" else 1
+
+
+def cmd_sandbox(a) -> int:
+    tag = build_image() if a.action == "build" else DockerRunner().tag
+    _emit({"image": tag, "ready": True}, a.json, f"sandbox image ready: {tag}")
+    return 0
+
+
+def cmd_recheck(a) -> int:
+    """0: the recorded grade was reproduced. 1: it was not. 2: it could not be checked."""
+    try:
+        old = json.loads(Path(a.record).read_text(encoding="utf-8"))
+    except (OSError, ValueError) as e:
+        raise CannotRecheck(f"cannot read {a.record}: {e}") from None
+    r = recheck(old, Path(a.submission) if a.submission else None, a.sandbox)
+    text = [f"{'REPRODUCED' if r['reproduced'] else 'DIFFERENT'}: {old['task']} {old['subject']}, seed {old['hidden_seed']}, recorded {old['verdict']}"]
+    text += [f"  {d}" for d in r["differences"]] + [f"  environment: {d}" for d in r["environment_changes"]]
+    if r["reviewer_labels_taken_from_record"]:
+        text.append(f"  not checked: reviewer labels copied from the record ({', '.join(r['reviewer_labels_taken_from_record'])})")
+    _emit(r, a.json, "\n".join(text))
+    return 0 if r["reproduced"] else 1
+
+
+def cmd_error_rates(a) -> int:
+    """0: criterion met. 1: not met. 2: a grade crashed. 3: unfinished."""
+    from .error_rates import markdown, measure
+    plan = json.loads(Path(a.plan).read_text(encoding="utf-8"))
+    i, n = (int(x) for x in a.shard.split("/"))
+    s, errors = measure(plan, Path(a.out), a.workers, a.task, (i, n), 0 if a.report_only else a.limit, [Path(p) for p in a.rows],
+                        log=lambda m: print(m, file=sys.stderr, flush=True))
+    _emit({**s, "errors": errors}, a.json, markdown(s))
+    if errors:
+        print(f"{len(errors)} grades crashed; run the same command again to retry them", file=sys.stderr)
+        return 2
+    return {True: 0, False: 1, None: 3}[s["criterion_met"]]
 
 
 def cmd_validate(a) -> int:
@@ -131,13 +166,14 @@ def cmd_attempt(a) -> int:
     from . import models
     tasks = all_tasks() if a.task == "all" else [load_task(a.task)]
     log = lambda s: print(s, file=sys.stderr)  # noqa: E731
+    runner = DockerRunner() if a.sandbox else None  # before any model is called, so a missing sandbox costs nothing
     if not a.grade_only:
         bad = [r for r in models.run_attempts(tasks, a.models.split(","), a.n, a.workers, log) if r["error"]]
         if bad:
             log(f"{len(bad)} attempts hit a harness error and were not stored; rerun to retry them")
     if a.no_grade:
         return 0
-    grades = models.grade_attempts(tasks, log)
+    grades = models.grade_attempts(tasks, log, runner)
     rows = [{k: g[k] for k in ("task", "subject", "hidden_seed", "verdict", "score_lower", "score_upper", "flaws")} for g in grades]
     _emit(rows, a.json, f"graded {len(rows)} stored attempts")
     return 0
@@ -197,6 +233,20 @@ def main(argv: list[str] | None = None) -> int:
     sp.add_argument("--judgments", help="JSON file with judge-leaf labels")
     sp.add_argument("--out", help="write the full grade JSON here")
     sp.add_argument("--keep", action="store_true", help="keep run workspaces for inspection")
+    sp.add_argument("--sandbox", action="store_true", help="run the submission in a locked-down container; fails if that is not possible")
+    sp = add("sandbox", cmd_sandbox, "build or check the container image that --sandbox uses")
+    sp.add_argument("action", choices=("build", "check"))
+    sp = add("recheck", cmd_recheck, "grade again from a file written by grade --out and compare")
+    sp.add_argument("record"); sp.add_argument("--submission", help="folder of a submission that is not in this repository")
+    sp.add_argument("--sandbox", action="store_true", help="use the container even if the recorded grade did not")
+    sp = add("error-rates", cmd_error_rates, "measure how often graders reject good work or accept bad work (resumable)")
+    sp.add_argument("--plan", required=True, help="JSON file with the seeds and the criterion")
+    sp.add_argument("--out", required=True, help="results folder; run the same command again to resume")
+    sp.add_argument("--workers", type=int, default=2); sp.add_argument("--task", help="only this task")
+    sp.add_argument("--shard", default="1/1", help="i/n: run only the i-th of n equal parts")
+    sp.add_argument("--limit", type=int, help="run at most this many grades now")
+    sp.add_argument("--rows", nargs="*", default=[], help="rows.jsonl files from other machines to merge in")
+    sp.add_argument("--report-only", action="store_true", help="write the report from existing rows; run nothing")
     sp = add("validate", cmd_validate, "run every control subject and the ABC-style checks")
     sp.add_argument("task", help="task id or 'all'"); sp.add_argument("--seeds", default="11,12")
     sp.add_argument("--calibrate", action="store_true", help="store measured starter/reference means for normalisation")
@@ -210,6 +260,7 @@ def main(argv: list[str] | None = None) -> int:
     sp.add_argument("-n", type=int, default=3, help="attempts per model and task")
     sp.add_argument("--workers", type=int, default=4)
     sp.add_argument("--no-grade", action="store_true"); sp.add_argument("--grade-only", action="store_true")
+    sp.add_argument("--sandbox", action="store_true", help="grade the models' code in the container; use this")
     sp = add("judge", cmd_judge, "blind model judges for the judge leaves, with agreement statistics")
     sp.add_argument("--models", default="claude-sonnet-5-5,claude-haiku-5-5"); sp.add_argument("--workers", type=int, default=4)
     sp = add("results", cmd_results, "summarise graded model attempts")
@@ -220,7 +271,13 @@ def main(argv: list[str] | None = None) -> int:
     sp.add_argument("--validation", default=str(ROOT / "reports" / "validation.json"))
     sp.add_argument("--out", default=str(ROOT / "site" / "index.html"))
     a = p.parse_args(argv)
-    return a.fn(a)
+    if argv is None and hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")  # a redirected Windows console would write another encoding
+    try:
+        return a.fn(a)
+    except (SandboxError, Refused, CannotRecheck) as e:  # no verdict was reached
+        _emit({"error": type(e).__name__, "detail": str(e)}, a.json, f"no verdict: {e}")
+        return 2
 
 
 if __name__ == "__main__":
