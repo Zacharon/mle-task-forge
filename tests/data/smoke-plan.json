@@ -1,0 +1,6 @@
+{
+  "name": "smoke",
+  "note": "One seed, to check that the command works. It measures nothing.",
+  "seeds": [79],
+  "criterion": {"max_wrong_per_submission": 0, "max_pooled_wilson_upper": 1.0}
+}
