@@ -49,3 +49,7 @@ For the network, process and memory limits the tests also remove that one limit 
 - **Side channels** such as timing on shared CPUs.
 
 Starting a container counts against the time limit. The container path is tested only on Linux with Docker in GitHub Actions. Docker Desktop and Podman are untested.
+
+## When a recheck disagrees
+
+`forge recheck` can fail on another machine without anybody cheating. An unstable PyTorch run in t03 (`s2_high_lr_momentum`) ended differently on Windows and Linux with the same seed: on seeds 40094 and 40185 the old t03 grader accepted it on Linux and rejected it on Windows. Compare grades on the same operating system and package versions, which the record lists.
