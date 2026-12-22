@@ -110,6 +110,8 @@ def test_plan_seeds_were_not_used_in_development(path):
     worlds = {s + 1000 * i for s in seeds for i in range(3)}  # t01 grades three worlds per seed
     used = {s + 1000 * i for s in (5, 9, 11, 12, 77, 78, 79, *range(101, 131), *range(501, 531)) for i in range(3)}
     assert len(set(seeds)) == len(seeds) >= 20 and not worlds & used
+    earlier = [p for p in RESULTS.glob("plan-*.json") if int(p.stem[5:]) < int(path.stem[5:])]
+    assert not worlds & {s + 1000 * i for p in earlier for s in json.loads(p.read_text(encoding="utf-8"))["seeds"] for i in range(3)}
 
 
 @pytest.mark.parametrize("submission_limit,pooled_limit,met", [(1, 1.0, True), (0, 1.0, False), (1, 0.1, False)])

@@ -44,9 +44,11 @@ def jobs(plan: dict[str, Any], only: str | None = None) -> list[dict[str, Any]]:
     tasks = [load_task(only)] if only else all_tasks()
     subjects = [(t, s, {k: v for k, v in provenance(t.dir, s.path, NOT_CODE).items() if k in HASHES})
                 for t in tasks for s in t.subjects().values() if s.kind in GOOD + BAD]
-    for seed in plan["seeds"]:
+    public = plan.get("run_seeds")  # seeds the submissions are shown; plans 1 to 3 had none
+    for i, seed in enumerate(plan["seeds"]):
+        shown = {"run_seed": public[i]} if public else {}
         for t, s, hashes in subjects:
-            out.append({"task": t.id, "subject": s.name, "kind": s.kind, "known": "good" if s.kind in GOOD else "bad", "seed": seed, **hashes})
+            out.append({"task": t.id, "subject": s.name, "kind": s.kind, "known": "good" if s.kind in GOOD else "bad", "seed": seed, **shown, **hashes})
     return out
 
 
@@ -59,11 +61,11 @@ def run_one(job: dict[str, Any]) -> dict[str, Any]:
     try:
         t = load_task(job["task"])
         s = t.subjects()[job["subject"]]
-        g = grade(t, s, job["seed"], judgments=s.meta.get("judgments"))
+        g = grade(t, s, job["seed"], judgments=s.meta.get("judgments"), run_seed=job.get("run_seed"))
     except Exception as e:  # noqa: BLE001
         return {**job, "error": f"{type(e).__name__}: {e}"}
     return {
-        **job, **{k: g[k] for k in ("verdict", "verdict_automatic", "score_lower", "score_upper", "gates_failed", "flaws",
+        **job, **{k: g[k] for k in ("run_seed", "verdict", "verdict_automatic", "score_lower", "score_upper", "gates_failed", "flaws",
                                     "primary_value", "seconds", "environment")},
         "missed_flaws": sorted(set(s.meta.get("expected_flaws", [])) - set(g["flaws"])),
         "timed_out": any(r["timed_out"] for r in g["runs"]),

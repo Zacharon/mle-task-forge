@@ -27,12 +27,13 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import secrets
 import shutil
 import sys
 import tempfile
 import threading
 import time
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
@@ -40,7 +41,7 @@ from typing import Any, Callable
 from .record import provenance
 from .runners import TAIL, DockerRunner, LocalRunner
 from .taxonomy import FLAWS
-from .untrusted import MAX_SUBMISSION, MAX_SUBMISSION_FILES, check_tree, shown
+from .untrusted import MAX_SUBMISSION, MAX_SUBMISSION_FILES, shown, snapshot
 
 ROOT = Path(__file__).resolve().parent.parent
 TASKS_DIR = ROOT / "tasks"
@@ -191,12 +192,13 @@ class GradeContext:
     """What a task grader may use. Created per grading run."""
 
     def __init__(self, task: Task, subject: Subject, hidden_seed: int, run_root: Path,
-                 runner: LocalRunner | DockerRunner | None = None):
+                 runner: LocalRunner | DockerRunner | None = None, run_seed: int = 0):
         self.task = task
         self.subject = subject
         self.hidden_seed = hidden_seed
         self.run_root = run_root
         self.runner = runner or LocalRunner()
+        self.run_seed = run_seed
         self.runs: list[RunRecord] = []
         self.metrics: dict[str, float] = {}
         self.notes: list[str] = []
@@ -293,17 +295,24 @@ def grade(
     judgments: dict[str, Any] | None = None,
     keep: bool = False,
     runner: LocalRunner | DockerRunner | None = None,
+    run_seed: int | None = None,
 ) -> dict[str, Any]:
-    """Grade one subject once. Returns a JSON-serialisable result (see ``record.py``)."""
-    # copytree follows links, so a link in the submission would copy its target into the run.
-    check_tree(subject.path, MAX_SUBMISSION, MAX_SUBMISSION_FILES, NOT_CODE)
+    """Grade one subject once. Returns a JSON-serialisable result (see ``record.py``).
+
+    ``run_seed`` picks the seeds a submission is shown. It is drawn on its own, so
+    that nothing public depends on the hidden seed.
+    """
     runner = runner or LocalRunner()
-    source = provenance(task.dir, subject.path, NOT_CODE)
+    run_seed = secrets.randbelow(2**31) if run_seed is None else run_seed
     started = datetime.now(timezone.utc).isoformat(timespec="seconds")
     run_root = Path(tempfile.mkdtemp(prefix=f"forge_{task.id[:12]}_{subject.name[:12]}_"))
-    ctx = GradeContext(task, subject, hidden_seed, run_root, runner)
     t0 = time.perf_counter()
     try:
+        # One private copy is checked, hashed and run, so the folder may change without changing the grade.
+        snapshot(subject.path, run_root / "submission", MAX_SUBMISSION, MAX_SUBMISSION_FILES, NOT_CODE)
+        subject = replace(subject, path=run_root / "submission")
+        source = provenance(task.dir, subject.path, NOT_CODE)
+        ctx = GradeContext(task, subject, hidden_seed, run_root, runner, run_seed)
         results: dict[str, LeafResult] = task.grader().grade(ctx)
     finally:
         if not keep:
@@ -331,6 +340,7 @@ def grade(
         "subject": subject.name,
         "kind": subject.kind,
         "hidden_seed": hidden_seed,
+        "run_seed": run_seed,
         "sandbox": runner.describe(),
         "started_at": started,
         "verdict": verdict,

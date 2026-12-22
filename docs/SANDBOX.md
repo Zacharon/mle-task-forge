@@ -15,7 +15,7 @@ With `--sandbox` the submission runs in a throwaway Linux container. If Docker o
 - `/work/out`, an in-memory folder limited to 64 MB and 1,000 files
 - Python and the locked packages
 
-It cannot see this repository, the hidden data, the labels, the grader or the reference. None of the five tasks needs hidden data at run time: each gives its inputs without labels, and forge computes the scores outside.
+It cannot see this repository, the hidden data, the labels it is scored on, the grader or the reference. None of the five tasks needs hidden data at run time: each gives labels for training rows only, and forge computes the scores outside with the labels it kept back.
 
 The container has no network, a read-only root, an unprivileged user, no capabilities, `no-new-privileges`, Docker's default seccomp filter, 256 processes, 4 GB of memory without swap, 2 CPUs and the task's time limit. [The Dockerfile](../sandbox/Dockerfile) pins its base images by digest and its packages by `uv.lock`.
 
@@ -35,6 +35,7 @@ Each attack is [a submission in tests/attacks](../tests/attacks) that writes dow
 | Leaves a child running after the time limit | **Works** on Linux | Nothing left |
 | Uses more memory than allowed | **Works** on Linux | Killed |
 | Reads another process's environment variables | **Works** on Linux | Nothing found |
+| Looks for a proxy password from the Docker client's settings | Does not apply | Nothing found |
 | Prints a fake verdict, or names itself the reference | Ignored | Ignored |
 | Makes its output a link to another file | Refused | Refused |
 | Hides code in a pickled model | Refused | Refused |
@@ -49,6 +50,10 @@ For the network, process and memory limits the tests also remove that one limit 
 - **Side channels** such as timing on shared CPUs.
 
 Starting a container counts against the time limit. The container path is tested only on Linux with Docker in GitHub Actions. Docker Desktop and Podman are untested.
+
+## Rechecking a grade
+
+`forge recheck` runs the submission again, so it does not trust the record to say how. Submissions from outside this repository run in the sandbox unless you pass `--local`, which runs them with your permissions. It compares verdicts, scores, metrics, content hashes, limits and the sandbox image. A replay without the sandbox, or in a rebuilt image, therefore reads as different even when the scores agree.
 
 ## When a recheck disagrees
 

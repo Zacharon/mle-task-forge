@@ -70,6 +70,70 @@ def check_tree(root: Path, max_bytes: int, max_files: int, skip: tuple[str, ...]
                         raise Refused(f"more than {max_bytes // MB} MB")
 
 
+def _open_inside(root: Path, rel: Path) -> int:
+    """Open ``root/rel`` for reading without passing through a link, even one swapped in just now."""
+    if os.name != "nt":
+        fd = os.open(root, os.O_RDONLY | os.O_NOFOLLOW)
+        for part in rel.parts:
+            try:
+                step = os.open(part, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=fd)
+            finally:
+                os.close(fd)
+            fd = step
+        return fd
+    import ctypes
+    import msvcrt
+    fd = os.open(root / rel, os.O_RDONLY | os.O_BINARY)  # Windows follows links here, so ask where we ended up
+    final = ctypes.WinDLL("kernel32", use_last_error=True).GetFinalPathNameByHandleW
+    final.argtypes = [ctypes.c_void_p, ctypes.c_wchar_p, ctypes.c_uint32, ctypes.c_uint32]
+    found = ctypes.create_unicode_buffer(32768)
+    size = final(msvcrt.get_osfhandle(fd), found, len(found), 0)
+    expected = os.path.join(os.path.realpath(root.parent), root.name, rel)
+    plain = [os.path.normcase(p.replace("\\\\?\\UNC\\", "\\\\").removeprefix("\\\\?\\")) for p in (found.value, expected)]
+    if not 0 < size < len(found) or plain[0] != plain[1]:
+        os.close(fd)
+        raise Refused(f"{rel.as_posix()} was reached through a link")
+    return fd
+
+
+def snapshot(source: Path, dest: Path, max_bytes: int, max_files: int, skip: tuple[str, ...] = ()) -> None:
+    """Copy a folder once, so that what was checked is what gets hashed and run.
+
+    ``check_tree`` gives the clear refusals. The source may still change after it,
+    so each file is checked again on the open handle its contents are read from.
+    """
+    check_tree(source, max_bytes, max_files, skip)
+    total = count = 0
+    dest.mkdir()
+    pending = [Path()]
+    try:
+        while pending:
+            folder = pending.pop()
+            for name in os.listdir(source / folder):
+                if name in skip:
+                    continue
+                rel = folder / name
+                count += 1
+                if count > max_files:
+                    raise Refused(f"more than {max_files} files")
+                st = os.lstat(source / rel)
+                if stat.S_ISDIR(st.st_mode) and not _is_link(st):
+                    (dest / rel).mkdir()
+                    pending.append(rel)
+                    continue
+                with os.fdopen(_open_inside(source, rel), "rb") as f:
+                    st = os.fstat(f.fileno())
+                    if not stat.S_ISREG(st.st_mode) or st.st_nlink > 1:
+                        raise Refused(f"{rel.as_posix()} became a link or special file while it was copied")
+                    data = f.read(max_bytes - total + 1)
+                total += len(data)
+                if total > max_bytes:
+                    raise Refused(f"more than {max_bytes // MB} MB")
+                (dest / rel).write_bytes(data)
+    except OSError as e:  # a link where a folder or file was
+        raise Refused(f"the submission changed, or holds a link, while it was copied: {e.strerror}") from None
+
+
 def read_bytes(path: Path, limit: int = MAX_FILE) -> bytes:
     """Contents of a regular file, refusing links in the file or its folder."""
     try:
@@ -144,10 +208,25 @@ def shown(text: Any, limit: int = 300) -> str:
     return s if len(s) <= limit else s[:limit] + "..."
 
 
+def parse_json(text: str) -> Any:
+    """JSON with one meaning: no repeated keys, no NaN or Infinity (which Python would accept)."""
+    def pairs(items: list[tuple[str, Any]]) -> dict[str, Any]:
+        out = dict(items)
+        if len(out) != len(items):
+            raise ValueError("a key appears twice")
+        return out
+
+    def finite(s: str) -> float:
+        if not math.isfinite(v := float(s)):  # the words NaN and Infinity, or a number like 1e999
+            raise ValueError(f"{s} is not a finite number")
+        return v
+    return json.loads(text, object_pairs_hook=pairs, parse_constant=finite, parse_float=finite)
+
+
 def read_json(path: Path) -> dict[str, Any] | None:
-    """A JSON object, or None if it is missing, linked, too large or not an object."""
+    """A JSON object, or None if it is missing, linked, too large, ambiguous or not an object."""
     try:
-        data = json.loads(read_bytes(path, MAX_JSON).decode("utf-8"))
+        data = parse_json(read_bytes(path, MAX_JSON).decode("utf-8"))
     except (ValueError, RecursionError):  # Refused and UnicodeDecodeError are ValueErrors
         return None
     return data if isinstance(data, dict) else None

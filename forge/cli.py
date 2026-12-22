@@ -14,7 +14,7 @@ from .feedback import feedback_markdown
 from .record import CannotRecheck, recheck
 from .runners import DockerRunner, SandboxError, build_image
 from .taxonomy import FLAWS
-from .untrusted import Refused
+from .untrusted import Refused, parse_json
 from .validate import save, validate, write_calibration
 
 
@@ -78,10 +78,10 @@ def cmd_sandbox(a) -> int:
 def cmd_recheck(a) -> int:
     """0: the recorded grade was reproduced. 1: it was not. 2: it could not be checked."""
     try:
-        old = json.loads(Path(a.record).read_text(encoding="utf-8"))
+        old = parse_json(Path(a.record).read_text(encoding="utf-8"))
     except (OSError, ValueError) as e:
         raise CannotRecheck(f"cannot read {a.record}: {e}") from None
-    r = recheck(old, Path(a.submission) if a.submission else None, a.sandbox)
+    r = recheck(old, Path(a.submission) if a.submission else None, a.sandbox, a.local)
     text = [f"{'REPRODUCED' if r['reproduced'] else 'DIFFERENT'}: {old['task']} {old['subject']}, seed {old['hidden_seed']}, recorded {old['verdict']}"]
     text += [f"  {d}" for d in r["differences"]] + [f"  environment: {d}" for d in r["environment_changes"]]
     if r["reviewer_labels_taken_from_record"]:
@@ -238,7 +238,9 @@ def main(argv: list[str] | None = None) -> int:
     sp.add_argument("action", choices=("build", "check"))
     sp = add("recheck", cmd_recheck, "grade again from a file written by grade --out and compare")
     sp.add_argument("record"); sp.add_argument("--submission", help="folder of a submission that is not in this repository")
-    sp.add_argument("--sandbox", action="store_true", help="use the container even if the recorded grade did not")
+    where = sp.add_mutually_exclusive_group()
+    where.add_argument("--sandbox", action="store_true", help="use the container (always so with --submission, unless --local)")
+    where.add_argument("--local", action="store_true", help="run the submission on this machine with no isolation; only for code you trust")
     sp = add("error-rates", cmd_error_rates, "measure how often graders reject good work or accept bad work (resumable)")
     sp.add_argument("--plan", required=True, help="JSON file with the seeds and the criterion")
     sp.add_argument("--out", required=True, help="results folder; run the same command again to resume")

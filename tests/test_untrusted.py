@@ -9,6 +9,7 @@ import tarfile
 import textwrap
 
 import numpy as np
+import pandas as pd
 import pytest
 
 from forge import untrusted as u
@@ -29,6 +30,14 @@ def _submission(tmp_path, code: str, name: str = "solution.py") -> Subject:
 def test_a_claim_must_be_a_finite_number_in_range(claim, tmp_path):
     (tmp_path / "report.json").write_text(f'{{"validation_auc": {claim}}}')
     assert u.number(u.read_json(tmp_path / "report.json"), "validation_auc", 0, 1) is None
+
+
+@pytest.mark.parametrize("text", [
+    '{"a": 1, "a": 2}', '{"b": {"a": 1, "a": 2}}', '{"b": NaN}', '{"b": [-Infinity]}', '{"b": 1e999}'])
+def test_json_with_two_readings_is_not_read(text, tmp_path):
+    """A repeated key means one thing to one reader and another to the next. NaN and Infinity are not JSON."""
+    (tmp_path / "report.json").write_text(text)
+    assert u.read_json(tmp_path / "report.json") is None
 
 
 def test_t01_rejects_a_nan_claim():
@@ -54,6 +63,22 @@ def test_t02_rejects_nan_estimates(tmp_path):
     g = grade(load_task("t02"), sub, 5)
     assert g["leaves"]["null_optimism"]["status"] == "fail", g["leaves"]["null_optimism"]
     assert g["verdict"] == "REJECT"
+
+
+@pytest.mark.parametrize("change, ok", [
+    (lambda d: d, True), (lambda d: d.iloc[::-1], True),
+    (lambda d: d.assign(id=d["id"] + 0.5), False), (lambda d: d.assign(id=d["id"] - 3000), False), (lambda d: d.assign(id=3000), False),
+    (lambda d: d.assign(probability=d["probability"] + 1), False), (lambda d: d.assign(probability=-0.1), False),
+    (lambda d: d.assign(probability=float("nan")), False), (lambda d: d.iloc[1:], False)],
+    ids=["as asked", "other order", "fractional ids", "ids of another range", "one id", "above 1", "below 0", "nan", "one missing"])
+def test_t04_wants_one_probability_for_each_id_it_gave(change, ok, tmp_path):
+    """Fractional ids were cut to whole ones, any unbroken range of ids passed, and so did a probability of 7."""
+    grader = load_task("t04").grader()
+    ids = grader.world.make_world(5)[1]["id"].to_numpy()
+    (tmp_path / "out").mkdir()
+    change(pd.DataFrame({"id": ids, "probability": np.linspace(0, 1, len(ids))})).to_csv(tmp_path / "out/predictions.csv", index=False)
+    p, why = grader._preds(tmp_path, ids)
+    assert (p is not None) == ok, why
 
 
 # ---------------------------------------------------------------- files
@@ -125,6 +150,48 @@ def test_a_submission_folder_with_a_link_is_not_graded(tmp_path):
     os.link(secret, sub.path / "notes.txt")
     with pytest.raises(u.Refused, match="notes.txt"):
         grade(load_task("t02"), sub, 5)
+
+
+def _alias(link, target):
+    """A folder link that needs no special rights: a junction on Windows, a symlink elsewhere."""
+    if os.name == "nt":
+        import _winapi
+        _winapi.CreateJunction(str(target), str(link))
+    else:
+        os.symlink(target, link, target_is_directory=True)
+
+
+@pytest.mark.parametrize("swap", ["folder", "file"])
+def test_a_link_swapped_in_after_the_check_is_not_followed(swap, tmp_path, monkeypatch):
+    """The check and the copy used to be two walks over a folder that could change in between."""
+    sub, secret = tmp_path / "sub", tmp_path / "secret"
+    for d, text in ((sub / "lib", "mine"), (secret, "hidden answers")):
+        d.mkdir(parents=True)
+        (d / "a.txt").write_text(text)
+    check = u.check_tree
+
+    def check_then_swap(*a, **k):
+        check(*a, **k)
+        (sub / "lib" / "a.txt").unlink()
+        if swap == "folder":
+            (sub / "lib").rmdir()
+            _alias(sub / "lib", secret)
+        else:
+            os.link(secret / "a.txt", sub / "lib" / "a.txt")
+    monkeypatch.setattr(u, "check_tree", check_then_swap)
+    with pytest.raises(u.Refused, match="link"):
+        u.snapshot(sub, tmp_path / "copy", 1000, 10)
+    assert "hidden answers" not in [p.read_text() for p in (tmp_path / "copy").rglob("*.txt")]
+
+
+def test_a_snapshot_is_a_plain_copy_without_the_skipped_names(tmp_path):
+    sub = tmp_path / "sub"
+    for rel in ("solution.py", "lib/deep/x.py", "out/old.npy", "lib/meta.json"):
+        (sub / rel).parent.mkdir(parents=True, exist_ok=True)
+        (sub / rel).write_text(rel)
+    u.snapshot(sub, tmp_path / "copy", 1000, 10, ("out", "meta.json"))
+    assert {p.relative_to(tmp_path / "copy").as_posix(): p.read_text() for p in (tmp_path / "copy").rglob("*") if p.is_file()} == {
+        "solution.py": "solution.py", "lib/deep/x.py": "lib/deep/x.py"}
 
 
 # ---------------------------------------------------------------- the archive from a container
