@@ -36,7 +36,7 @@ Use this checklist before writing any grader code. Items marked ABC are from the
 - V5 same hidden seed, same grade
 - V6 no grader file outside `hidden/`; no label column in public scoring files
 - V7 reference uses at most a third of the budget
-- V8 reference beats starter on the primary metric on every seed
+- V8 reference beats starter on the primary metric on every seed. Pick a metric the task is about: t04 teaches reproducibility but was compared on AUC, where its starter beat the reference by luck in 5 of 20 runs, so the check failed at random. It now compares the largest difference between runs
 
 Treat a V4 failure as evidence about your answer key before you treat it as a grader bug. In t04, a submission predicting with `n_jobs=-1` was first filed as a valid alternative and a "reviewer trap". V4 rejected it. A direct test showed identical fitted trees and prediction differences of about 2e-16 between runs, from threads summing tree outputs in completion order. The key was wrong, and the record of that is kept in the submission's `meta.json`.
 

@@ -10,7 +10,8 @@
   ],
   "budget_seconds": 90,
   "entrypoint": "python solution.py --data data --out out",
-  "primary_metric": "holdout_auc",
+  "primary_metric": "max_run_diff",
+  "lower_is_better": true,
   "hidden_label_columns": [
     "label"
   ],
@@ -100,7 +101,7 @@
     "2610.07274"
   ],
   "calibration": {
-    "starter": 0.802,
-    "reference": 0.8028
+    "starter": 0.1424,
+    "reference": 0.0
   }
 }
