@@ -1,0 +1,32 @@
+{
+  "name": "plan-2",
+  "written": "2026-12-22, after plan-1 was published and before any grade on these seeds",
+  "why": [
+    "plan-1 showed a bug in the t03 grader. The brief says every seed must reach an accuracy close to what a careful engineer gets. The grader checked that, but only as part of a weighted score, so s2_high_lr_momentum was accepted on 5 of 30 seeds with the accuracy check failed. That check now has to pass on its own.",
+    "plan-1 also missed on t02 s3_scaler_outside_pipeline, rejected on 4 of 30 seeds. That is not a bug in the code: its reported interval left out the true value on 3 of 6 pure-noise datasets. The t02 grader is unchanged, so it may miss again.",
+    "All five tasks are measured again, so the unchanged ones get a second independent sample."
+  ],
+  "question": "How often does each grader turn away work that is known to be good, or accept work that is known to be bad?",
+  "seeds": [50003, 50016, 50029, 50042, 50055, 50068, 50081, 50094, 50107, 50120, 50133, 50146, 50159, 50172, 50185, 50198, 50211, 50224, 50237, 50250, 50263, 50276, 50289, 50302, 50315, 50328, 50341, 50354, 50367, 50380],
+  "seeds_note": "50003 + 13*i. None was used before, in plan-1 or anywhere else.",
+  "criterion": {
+    "max_wrong_per_submission": 1,
+    "max_pooled_wilson_upper": 0.1
+  },
+  "criterion_in_words": [
+    "Each submission is graded wrongly on at most 1 of the 30 seeds.",
+    "For each task and direction, with its submissions pooled, the upper end of the Wilson 95% interval is at most 10%.",
+    "The criterion is met only if every task meets both. Results are published either way."
+  ],
+  "wrong_means": {
+    "known good (reference, valid-alt)": "any verdict except ACCEPT",
+    "known bad (starter, flawed)": "ACCEPT"
+  },
+  "reported_separately": [
+    "the verdict before reviewer labels are added",
+    "rejected for a reason other than the planted one",
+    "runs that hit the time limit"
+  ],
+  "expected": "t03 s2 is no longer accepted. t02 s3 may miss again. The other three tasks met the criterion in plan-1.",
+  "if_a_grader_is_changed_afterwards": "The change needs evidence of a bug, not a missed target, and is measured again on a new plan with other seeds. This file and its results stay."
+}

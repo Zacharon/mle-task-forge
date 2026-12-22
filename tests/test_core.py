@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 
 from forge import practice
-from forge.core import ROOT, LeafResult, Subject, Task, _aggregate, all_tasks, normalise
+from forge.core import ROOT, LeafResult, Subject, Task, _aggregate, all_tasks, decide, load_task, normalise
 from forge.taxonomy import FLAWS
 
 TREE = {"id": "root", "children": [
@@ -165,3 +165,15 @@ def test_t01_pass_mark_separates_a_simple_model_from_the_untuned_booster(t01_wor
             model.fit(train[cols], train["late_next_month"])
             short[name].append(t01_world.expected_auc(p, p) - t01_world.expected_auc(p, model.predict_proba(score[cols])[:, 1]))
     assert np.mean(short["simple"]) < limit < np.mean(short["untuned"])
+
+
+def test_t03_does_not_let_partial_credit_hide_a_missed_accuracy_target():
+    """Measured in docs/error-rates/plan-1: five runs of s2 were alike across seeds but far below the target, and passed."""
+    task = load_task("t03")
+    res = {k: LeafResult("pass") for k in task.leaves()}
+    assert decide(task, res)[0] == "ACCEPT"
+    res["accuracy"] = LeafResult("fail", 0.84)  # worst seed 0.711, needed 0.770
+    res["root_cause_fixed"] = LeafResult("fail")
+    verdict, lower, _, gates = decide(task, res)
+    assert lower > task.accept_threshold, "the weighted score alone would accept it"
+    assert (verdict, gates) == ("REJECT", ["accuracy"])

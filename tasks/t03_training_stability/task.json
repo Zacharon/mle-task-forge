@@ -51,6 +51,7 @@
           {
             "id": "accuracy",
             "kind": "check",
+            "gate": true,
             "desc": "Worst-seed hidden accuracy within 0.03 of an oracle trained by the grader in the same world"
           }
         ]
