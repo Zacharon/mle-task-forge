@@ -1,6 +1,6 @@
 # Playbook: authoring and reviewing ML engineering tasks
 
-This is the working method behind the repository, written so a person (or an agent) can do the AI-trainer loop well: write a task, prove its grader, review model-written work, and give feedback that names causes. Each step points at the code that does it and the paper it borrows from. Paper details are in [PAPERS.md](PAPERS.md).
+This is the working method behind the repository (for a short acceptance checklist see [ADD_A_TASK.md](ADD_A_TASK.md)), written so a person (or an agent) can do the AI-trainer loop well: write a task, prove its grader, review model-written work, and give feedback that names causes. Each step points at the code that does it and the paper it borrows from. Paper details are in [PAPERS.md](PAPERS.md).
 
 ## 1. The loop
 
@@ -19,7 +19,7 @@ Use this checklist before writing any grader code. Items marked ABC are from the
 1. **State the deployment.** "Predict late payment for *new* accounts" fixes the validation design; "predict late payment" does not. Most leakage arguments are settled by this sentence.
 2. **Pin tools and versions** (ABC T.1). scikit-learn 1.10 removed `LogisticRegression(penalty=...)`; a model trained on older code writes it anyway and crashes. Our own s4 submission in t02 hit exactly this during authoring.
 3. **Generate data from a seed drawn at grading time.** Then memorised answers fail, and a recorded seed still replays the exact run.
-4. **Keep labels out of the workspace** (ABC T.5). The grader holds them in its own process and passes the submission only public files. Grading code never runs inside the submission's process (SplitBench, arXiv 2611.27860).
+4. **Keep labels out of the workspace** (ABC T.5). The grader holds them in its own process and passes the submission only public files. Grading code never runs inside the submission's process (SplitBench, arXiv 2611.27860). A separate process is not enough for code you do not trust: it can still open the answer files on the same disk. [SANDBOX.md](SANDBOX.md) shows a submission that does exactly that and is accepted, and the container that stops it.
 5. **Recompute every metric.** Treat the submission's report as a *claim* and compare it with what you measured (RewardHackingAgents, arXiv 2603.11337). The claim gap is often the single most diagnostic number.
 6. **Anchor thresholds in the same world.** Score the submission between a baseline and the best result the data allows. If you wrote the generator, compute that ceiling from it; do not train a model and call it the oracle. t01 did that until December 2026: its oracle was an untuned booster, so ordinary work set its own pass mark and plain logistic regression beat it. A fixed threshold either fails good work on hard seeds or passes weak work on easy ones.
 7. **Write the controls with the task:** a reference solution (oracle, ABC T.9), the starter, at least one planted-flaw submission per failure mode you care about, and at least one *different but valid* solution. Benchmarks' Last Exam (arXiv 2611.27622) found that 71.7% of confirmed defects withhold credit from compliant work, so over-strict graders are the common failure, not the rare one.
@@ -40,9 +40,9 @@ Use this checklist before writing any grader code. Items marked ABC are from the
 
 Treat a V4 failure as evidence about your answer key before you treat it as a grader bug. In t04, a submission predicting with `n_jobs=-1` was first filed as a valid alternative and a "reviewer trap". V4 rejected it. A direct test showed identical fitted trees and prediction differences of about 2e-16 between runs, from threads summing tree outputs in completion order. The key was wrong, and the record of that is kept in the submission's `meta.json`.
 
-**Then measure the false-reject rate.** Two seeds cannot show that a tolerance rejects honest work one time in ten. Run the honest designs you can think of over 30 or more worlds, look at the spread, and set the limit between that spread and the smallest flawed gap. If they overlap, remove luck instead of moving the limit: average more worlds, and where you know each row's true probability, score against that and not one draw of outcomes. In t01 the second step separated designs that three worlds alone had left overlapping. t01 and t05 record the measured numbers beside each tolerance.
+**Then measure the false-reject rate.** Two seeds cannot show that a tolerance rejects honest work one time in ten. Run the honest designs you can think of over 30 or more worlds, look at the spread, and set the limit between that spread and the smallest flawed gap. If they overlap, remove luck instead of moving the limit: average more worlds, and where you know each row's true probability, score against that and not one draw of outcomes. In t01 the second step separated designs that three worlds alone had left overlapping. t01 and t05 record the measured numbers beside each tolerance. `forge error-rates` measures every grader in both directions on seeds and a criterion committed beforehand; the results are in [error-rates](error-rates/).
 
-**Then run real models.** `forge attempt` does it in isolation. Read every rejection before counting it, because some are grader faults. Near-total acceptance means the task is saturated: keep it as a regression check and write a harder one.
+**Then run real models.** `forge attempt --sandbox` grades their code in the container. Read every rejection before counting it, because some are grader faults. Near-total acceptance means the task is saturated: keep it as a regression check and write a harder one.
 
 ## 4. Reviewing model-written ML code
 
