@@ -194,10 +194,7 @@ def test_t03_names_a_flaw_whenever_the_accuracy_target_is_missed(monkeypatch, ac
 
 def test_t02_labels_do_not_show_which_dataset_is_noise():
     """Noise datasets were always 75/75 and the real one usually was not, so counting labels found the probe."""
-    task = load_task("t02")
-    task.grader()  # puts the task's hidden folder on the path
-    import importlib
-    world = importlib.import_module("world")
+    world = load_task("t02").grader().world
     runs_at_end = {"null_world": [], "signal_world": []}
     for seed in range(30):
         for kind, ends in runs_at_end.items():
