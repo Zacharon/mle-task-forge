@@ -10,8 +10,8 @@ A new task is accepted when every line below holds. Replace `t06` with its id. T
 | 4 | Known-good work is accepted, known-bad work is rejected **for the planted reason**, the same seed gives the same grade, and the reference needs at most a third of the time limit. | `uv run forge validate t06 --seeds 11,12` |
 | 5 | Hidden data cannot be read. Public files hold no labels, and the grader uses the readers in `forge/untrusted.py` for everything a submission writes. | `uv run forge validate t06` (V6), `uv run pytest -q tests/test_attacks.py` |
 | 6 | The reference is accepted in the sandbox, so the task needs no network, no hidden input and no more than 4 GB. | `uv run forge sandbox build`, `uv run forge grade t06 reference --sandbox` |
-| 7 | The error rates are measured on at least 20 seeds you have not used. Commit the plan with its seeds and criterion first, then run it. | `uv run forge error-rates --plan docs/error-rates/plan-N.json --task t06 --out runs/t06` |
-| 8 | The results are committed whatever they say. If a submission is graded wrongly more than once in 30, say so in the README. | Commit `summary.json` and `README.md` from step 7 |
+| 7 | The error rates are measured on at least 20 seeds you have not used. Commit the plan with its seeds and criterion first, then run it. Pushing the plan also runs it for every task in GitHub Actions. | `uv run forge error-rates --plan docs/error-rates/plan-N.json --task t06 --out docs/error-rates/plan-N` |
+| 8 | The results are committed whatever they say. If a submission is graded wrongly more than once in 30, say so in the README. | Commit the folder from step 7, then `uv run pytest tests/test_error_rates.py` |
 | 9 | Another person can repeat a grade. | `uv run forge grade t06 reference --out grade.json`, `uv run forge recheck grade.json` |
 | 10 | The answer key says who wrote it and who has checked it. | [LABELING.md](LABELING.md) |
 

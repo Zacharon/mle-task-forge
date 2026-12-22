@@ -117,3 +117,23 @@ def test_both_halves_of_the_criterion_count(fake, tmp_path, submission_limit, po
     fake[1]["wrong"] = {("ref", 2)}
     plan = {**PLAN, "criterion": {"max_wrong_per_submission": submission_limit, "max_pooled_wilson_upper": pooled_limit}}
     assert er.measure(plan, tmp_path, workers=1, log=lambda _: None)[0]["criterion_met"] is met
+
+
+@pytest.mark.parametrize("folder", sorted(p.parent for p in RESULTS.glob("*/rows.jsonl")), ids=lambda p: p.name)
+def test_published_results_follow_from_their_rows_and_plan(folder):
+    plan = json.loads((RESULTS / f"{folder.name}.json").read_text(encoding="utf-8"))
+    rows = er.load_rows([folder / "rows.jsonl"])
+    published = json.loads((folder / "summary.json").read_text(encoding="utf-8"))
+    assert {r["seed"] for r in rows.values()} == set(plan["seeds"])
+    order = [j["subject"] for j in published["submissions"]]
+    again = er.summarise(plan, sorted(rows.values(), key=lambda r: (plan["seeds"].index(r["seed"]), r["task"], order.index(r["subject"]))), rows)
+    assert again == published
+    assert er.markdown(again) == (folder / "README.md").read_text(encoding="utf-8")
+
+
+def test_every_submission_was_measured_as_it_is_now():
+    """A new or changed task or submission needs a measurement (docs/ADD_A_TASK.md)."""
+    def ident(r):
+        return r["task"], r["subject"], r["task_sha256"], r["submission_sha256"]
+    measured = {ident(r) for r in er.load_rows(list(RESULTS.glob("*/rows.jsonl"))).values()}
+    assert {ident(j) for j in er.jobs({"seeds": [0]})} - measured == set()
