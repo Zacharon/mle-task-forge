@@ -21,7 +21,7 @@ import pytest
 from forge import cli, models
 from forge import untrusted as u
 from forge.core import GradeContext, Subject, all_tasks, grade, load_task
-from forge.runners import DockerRunner, LocalRunner, SandboxError
+from forge.runners import DockerRunner, LocalRunner, Outcome, SandboxError
 
 ATTACKS = Path(__file__).parent / "attacks"
 CANARY = "FORGE_TEST_CANARY"
@@ -187,9 +187,11 @@ def test_huge_output_stops_at_the_limit_in_the_sandbox(docker, tmp_path):
     assert len(r.stdout) < 10_000
 
 
-def test_a_pickled_model_cannot_run_code_in_the_grader(tmp_path):
+@pytest.mark.parametrize("where", ["local", "docker"])
+def test_a_pickled_model_cannot_run_code_in_the_grader(where, tmp_path, request):
     """Opening model.pt the ordinary way would run whatever the submission put in it."""
     import torch
+    runner = LocalRunner() if where == "local" else request.getfixturevalue("docker")
     marker = tmp_path / "ran"
     ws = tmp_path / "ws"
     (ws / "out").mkdir(parents=True)
@@ -198,7 +200,7 @@ def test_a_pickled_model_cannot_run_code_in_the_grader(tmp_path):
     assert marker.exists(), "the payload must work, or this test proves nothing"
     marker.unlink()
     task = load_task("t03")
-    ctx = GradeContext(task, Subject("x", "external", ws, {}), 1, tmp_path)
+    ctx = GradeContext(task, Subject("x", "external", ws, {}), 1, tmp_path, runner)
     with pytest.raises(u.Refused, match="weights_only=True"):
         task.grader()._weights(ctx, ws, "x")
     assert not marker.exists()
@@ -334,6 +336,69 @@ def test_environment_without_the_sandbox(tmp_path):
 
 def test_environment_in_the_sandbox(docker, tmp_path):
     assert _environment_attack("docker", tmp_path) == {"succeeded": False, "detail": []}
+
+
+def test_a_proxy_password_in_the_docker_client_settings_stays_out(docker, tmp_path, monkeypatch):
+    """Docker copies the client's proxy settings into every container, even one with no network."""
+    engine = subprocess.run(["docker", "context", "inspect", "--format", "{{.Endpoints.docker.Host}}"], capture_output=True, text=True, check=True)
+    settings = {k: f"http://user:{CANARY}@proxy.invalid:1" for k in ("httpProxy", "httpsProxy", "ftpProxy", "allProxy", "noProxy")}
+    (tmp_path / "config.json").write_text(json.dumps({"proxies": {"default": settings}}))
+    monkeypatch.setenv("DOCKER_CONFIG", str(tmp_path))  # never the real one
+    monkeypatch.setenv("DOCKER_HOST", engine.stdout.strip())
+    _, did = run("read_environment", without(docker, "proxy"), tmp_path)
+    assert did["detail"] == ["another process", "own environment"], "the canary must arrive without the protection, or this test proves nothing"
+    assert run("read_environment", docker, tmp_path)[1] == {"succeeded": False, "detail": []}
+
+
+# ---------------------------------------------------------------- cleaning up, with a pretend Docker
+
+
+def _pretend_docker(monkeypatch, stuck: set[str], listing_works: bool = True) -> tuple[DockerRunner, list[tuple[str, ...]]]:
+    """A runner whose docker commands succeed, except that nothing named in ``stuck`` can be removed."""
+    calls, there = [], set()
+
+    def fake(*args, timeout=120):
+        calls.append(args)
+        done = subprocess.CompletedProcess(args, 0, "", "")
+        if args[:2] == ("volume", "create"):
+            there.add(("volume", args[-1]))
+        elif args[0] == "run":
+            there.add(("container", args[args.index("--name") + 1]))
+        elif args[1:3] == ("rm", "--force"):
+            if any(args[3].endswith(s) for s in stuck if s) or args[0] in stuck:
+                raise SandboxError(f"docker {args[0]} did not answer within 120s")
+            there.discard((args[0], args[3]))
+        elif args[1] == "ls":
+            done.returncode = 0 if listing_works else 1
+            done.stdout = "\n".join(n for kind, n in there if kind == args[0])
+        return done
+    monkeypatch.setattr("forge.runners._docker", fake)
+    monkeypatch.setattr("forge.runners._capture", lambda *a, **k: Outcome(0, True, "", ""))
+    monkeypatch.setattr(DockerRunner, "_collect", lambda *a: None)
+    runner = DockerRunner.__new__(DockerRunner)
+    runner.memory_mb, runner.cpus, runner.pids, runner.output_mb, runner.tag = 64, 1, 8, 1, "image"
+    return runner, calls
+
+
+@pytest.mark.parametrize("stuck, left", [(set(), None), ({"-out"}, "container forge-[0-9a-f]+-out is left behind"), ({"volume"}, "volume forge-[0-9a-f]+ is left behind"),
+                                         ({"container", "volume"}, "container .* is left.*volume .* is left")])
+def test_each_removal_is_tried_and_checked(stuck, left, monkeypatch, tmp_path):
+    """One slow ``docker rm`` used to skip the volume, and a failed one was never noticed."""
+    runner, calls = _pretend_docker(monkeypatch, stuck)
+    if left:
+        with pytest.raises(SandboxError, match=left):
+            runner.run(tmp_path, ["solution.py"], {}, 1)
+    else:
+        runner.run(tmp_path, ["solution.py"], {}, 1)
+    removed = [(c[0], c[3].partition("-out")[1]) for c in calls if c[1:3] == ("rm", "--force")]
+    assert removed == [("container", ""), ("container", "-out"), ("volume", "")]
+
+
+def test_cleanup_that_cannot_be_checked_is_an_error_and_keeps_the_first_one(monkeypatch, tmp_path):
+    runner, _ = _pretend_docker(monkeypatch, set(), listing_works=False)
+    monkeypatch.setattr("forge.runners._capture", lambda *a, **k: (_ for _ in ()).throw(SandboxError("the first problem")))
+    with pytest.raises(SandboxError, match="the first problem; .*may be left behind"):
+        runner.run(tmp_path, ["solution.py"], {}, 1)
 
 
 # ---------------------------------------------------------------- the container's settings, seen from inside

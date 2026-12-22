@@ -27,6 +27,8 @@ TAIL = 1500
 COMMON_ENV = {"PYTHONDONTWRITEBYTECODE": "1", "OMP_NUM_THREADS": "2", "MKL_NUM_THREADS": "2"}
 PASSED_ENV = {"PATH", "SYSTEMROOT", "TEMP", "TMP", "USERPROFILE", "HOME", "LOCALAPPDATA", "APPDATA", "WINDIR", "COMSPEC",
               "NUMBER_OF_PROCESSORS", "PROCESSOR_ARCHITECTURE"}
+# Docker copies proxy settings, which can hold a password, from its client config into every container. An empty value wins.
+NO_PROXIES = [x for n in ("HTTP_PROXY", "HTTPS_PROXY", "FTP_PROXY", "ALL_PROXY", "NO_PROXY") for v in (n, n.lower()) for x in ("--env", f"{v}=")]
 
 
 class SandboxError(RuntimeError):
@@ -60,8 +62,13 @@ def _capture(cmd: list[str], timeout: float, stop: Callable[[subprocess.Popen], 
         timed_out = False
     except subprocess.TimeoutExpired:
         timed_out = True
-        stop(proc)
-        proc.wait(30)
+        try:
+            stop(proc)
+            proc.wait(30)
+        except subprocess.TimeoutExpired:
+            raise SandboxError("the run did not stop within 30s of its time limit") from None
+        finally:
+            proc.kill()
     for t in threads:
         t.join(5)  # a child the submission left behind may still hold the pipe
     out, err = (bytes(b).decode("utf-8", "replace") for b in tails)
@@ -157,6 +164,7 @@ class DockerRunner:
         """Each protection by name, so a test can remove one and show what it was stopping."""
         return {
             "network": ["--network", "none"],
+            "proxy": NO_PROXIES,
             "read_only": ["--read-only"],
             "user": ["--user", "10001:10001"],
             "capabilities": ["--cap-drop", "ALL"],
@@ -180,7 +188,7 @@ class DockerRunner:
                        "--opt", "device=tmpfs", "--opt", f"o={volume_opts}", name)
             # The in-memory volume lives only while a container has it mounted, so this one keeps it alive.
             self._must("run", "--detach", "--pull", "never", "--name", holder, "--label", "mle-task-forge=run", "--network", "none",
-                       "--read-only", "--user", "10001:10001", "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
+                       *NO_PROXIES, "--read-only", "--user", "10001:10001", "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
                        "--pids-limit", "32", "--memory", "256m", "--volume", f"{name}:/out", self.tag, "sleep", str(int(timeout) + 600))
             envs = [x for k, v in (COMMON_ENV | {"HOME": "/tmp"} | env).items() for x in ("--env", f"{k}={v}")]  # noqa: S108
             r = _capture(
@@ -195,8 +203,30 @@ class DockerRunner:
             r.refused = self._collect(holder, ws / "out")
             return r
         finally:
-            _docker("rm", "--force", name, holder)
-            _docker("volume", "rm", "--force", name)
+            if left := self._remove(name, holder):
+                before = sys.exc_info()[1]
+                raise SandboxError("; ".join([str(before)] * bool(before) + left)) from before
+
+    @staticmethod
+    def _remove(name: str, holder: str) -> list[str]:
+        """Remove what one run created, each by its exact name, then look whether it is gone. Returns what went wrong."""
+        said = {}
+        for kind, item in (("container", name), ("container", holder), ("volume", name)):
+            try:
+                said[kind, item] = _docker(kind, "rm", "--force", item).stderr.strip()[-200:]
+            except SandboxError as e:  # still try the others
+                said[kind, item] = str(e)
+        problems = []
+        for kind, listing in (("container", ("container", "ls", "--all", "--format", "{{.Names}}")), ("volume", ("volume", "ls", "--format", "{{.Name}}"))):
+            try:
+                r = _docker(*listing, "--filter", f"name={name}")
+                present = None if r.returncode else r.stdout.split()
+            except SandboxError:
+                present = None
+            for k, item in said:
+                if k == kind and (present is None or item in present):
+                    problems.append(f"{kind} {item} {'may be' if present is None else 'is'} left behind: {said[k, item]}")
+        return problems
 
     @staticmethod
     def _must(*args: str) -> str:
