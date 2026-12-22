@@ -1,0 +1,57 @@
+# Measures the grader error rates when a new plan is committed. The plan, with
+# its seeds and pass criterion, is therefore always older than the results.
+name: error-rates
+
+on:
+  push:
+    paths: ["docs/error-rates/plan-*.json"]
+
+permissions:
+  contents: read
+
+env:
+  UV_VERSION: 0.12.15
+
+jobs:
+  grade:
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+    name: part ${{ matrix.part }} of 15
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with: { version: "${{ env.UV_VERSION }}", enable-cache: true }
+      - run: uv sync --locked --python 3.12
+      - name: grade this part of the newest plan (exit 3 means other parts are missing)
+        run: |
+          plan=$(printf '%s\n' docs/error-rates/plan-*.json | sort -V | tail -1)
+          uv run --no-sync forge error-rates --plan "$plan" --out part --shard ${{ matrix.part }}/15 --workers 2 > /dev/null || test $? -eq 3
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: "part-${{ matrix.part }}", path: part/rows.jsonl }
+
+  report:
+    needs: grade
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with: { version: "${{ env.UV_VERSION }}", enable-cache: true }
+      - run: uv sync --locked --python 3.12
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { path: parts }
+      - name: merge (exit 1 is a finished run that missed the criterion, which is a result and not a broken job)
+        run: |
+          plan=$(printf '%s\n' docs/error-rates/plan-*.json | sort -V | tail -1)
+          uv run --no-sync forge error-rates --plan "$plan" --out results --rows parts/*/rows.jsonl --report-only >> "$GITHUB_STEP_SUMMARY" || test $? -eq 1
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: results, path: results }
