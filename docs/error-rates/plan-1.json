@@ -1,0 +1,27 @@
+{
+  "name": "plan-1",
+  "written": "2026-12-22, before any grade on these seeds",
+  "question": "How often does each grader turn away work that is known to be good, or accept work that is known to be bad?",
+  "seeds": [40003, 40016, 40029, 40042, 40055, 40068, 40081, 40094, 40107, 40120, 40133, 40146, 40159, 40172, 40185, 40198, 40211, 40224, 40237, 40250, 40263, 40276, 40289, 40302, 40315, 40328, 40341, 40354, 40367, 40380],
+  "seeds_note": "40003 + 13*i. None was used while the tasks, graders or tests were written (5, 9, 11, 12, 77 to 79, 101 to 130 and 501 to 530 were).",
+  "criterion": {
+    "max_wrong_per_submission": 1,
+    "max_pooled_wilson_upper": 0.1
+  },
+  "criterion_in_words": [
+    "Each submission is graded wrongly on at most 1 of the 30 seeds.",
+    "For each task and direction, with its submissions pooled, the upper end of the Wilson 95% interval is at most 10%.",
+    "The criterion is met only if every task meets both. Results are published either way."
+  ],
+  "wrong_means": {
+    "known good (reference, valid-alt)": "any verdict except ACCEPT",
+    "known bad (starter, flawed)": "ACCEPT"
+  },
+  "reported_separately": [
+    "the verdict before reviewer labels are added",
+    "rejected for a reason other than the planted one",
+    "runs that hit the time limit"
+  ],
+  "expected": "t01 s7_untuned_boosting was accepted on 2 of 30 earlier seeds, so t01 may miss the criterion. The graders for t02 to t05 have never been measured this way.",
+  "if_a_grader_is_changed_afterwards": "The change needs evidence of a bug, not a missed target, and is measured again on a new plan with other seeds. This file and its results stay."
+}
