@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import importlib.util
 import json
 
+import numpy as np
 import pytest
 
 from forge import practice
-from forge.core import LeafResult, Subject, Task, _aggregate, all_tasks, normalise
+from forge.core import ROOT, LeafResult, Subject, Task, _aggregate, all_tasks, normalise
 from forge.taxonomy import FLAWS
 
 TREE = {"id": "root", "children": [
@@ -104,3 +106,62 @@ def test_kappa_and_judge_parsing():
     assert _parse_verdict('{"status": "maybe"}') is None and _parse_verdict("") is None
     out = strip_comments('"""leaks the label"""\nx = 1  # flaw here\n')
     assert "leak" not in out and "flaw" not in out and "x = 1" in out
+
+
+T01 = ROOT / "tasks" / "t01_late_payment_leakage"
+
+
+def _load(name, path):
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+@pytest.fixture(scope="module")
+def t01_world():
+    return _load("t01_world", T01 / "hidden" / "world.py")
+
+
+def test_expected_auc_is_highest_at_the_true_probability(t01_world):
+    rng = np.random.default_rng(0)
+    p = rng.uniform(0.02, 0.9, 1500)
+    best = t01_world.expected_auc(p, p)
+    assert best == pytest.approx(t01_world.expected_auc(p, p**3))  # only the order matters
+    for noise in (0.02, 0.1, 0.5):
+        assert t01_world.expected_auc(p, p + rng.normal(0, noise, p.size)) < best
+    assert t01_world.expected_auc(p, np.zeros(p.size)) == pytest.approx(0.5)
+
+
+def test_expected_auc_is_the_average_over_draws_of_outcomes(t01_world):
+    from sklearn.metrics import roc_auc_score
+    rng = np.random.default_rng(1)
+    p = rng.beta(1, 4, 3000)
+    guess = p + rng.normal(0, 0.1, p.size)
+    draws = [roc_auc_score(rng.random(p.size) < p, guess) for _ in range(200)]
+    assert t01_world.expected_auc(p, guess) == pytest.approx(np.mean(draws), abs=0.002)
+
+
+def test_t01_pass_mark_separates_a_simple_model_from_the_untuned_booster(t01_world):
+    """The booster was this task's reference and set its own pass mark. One hidden seed; see the README for 30."""
+    import re
+
+    import lightgbm as lgb
+    from sklearn.linear_model import LogisticRegression
+    from sklearn.pipeline import make_pipeline
+    from sklearn.preprocessing import StandardScaler
+    limit = float(re.search(r"^AUC_SHORTFALL = ([\d.]+)", (T01 / "hidden" / "grader.py").read_text(encoding="utf-8"), re.M)[1])
+    cols = ["plan", "region", "monthly_charge", "tenure_months", "logins_30d", "tickets_30d", "autopay", "prior_late_count"]
+    models = {
+        "simple": make_pipeline(StandardScaler(), LogisticRegression(max_iter=2000)),
+        "untuned": lgb.LGBMClassifier(n_estimators=300, learning_rate=0.05, num_leaves=15, min_child_samples=40,
+                                      verbose=-1, random_state=0),
+    }
+    short = {name: [] for name in models}
+    for seed in (11, 1011, 2011):
+        train, score, _ = t01_world.make_world(seed)
+        p = t01_world.best_possible(score)
+        for name, model in models.items():
+            model.fit(train[cols], train["late_next_month"])
+            short[name].append(t01_world.expected_auc(p, p) - t01_world.expected_auc(p, model.predict_proba(score[cols])[:, 1]))
+    assert np.mean(short["simple"]) < limit < np.mean(short["untuned"])

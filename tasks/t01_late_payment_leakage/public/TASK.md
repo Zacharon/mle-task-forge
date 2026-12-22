@@ -36,4 +36,7 @@ You may use pandas, numpy, scikit-learn and LightGBM. Runtime budget: 120 second
 
 ## How you are graded
 
-Your predictions are scored against the real outcomes for the new cohort. Your reported `validation_auc` is compared with that verified AUC, so an optimistic estimate costs you as much as a weak model. Both matter.
+The grader runs your script on three freshly generated datasets with this layout.
+
+- **Model.** The grader knows how the data was generated, so it knows the best AUC any model could expect on these accounts. Yours must come within 0.0135 of it on average. A first model that merely runs may not. Compare alternatives before you settle.
+- **Estimate.** Your reported `validation_auc` is compared with the AUC you really get on the new accounts. An optimistic estimate is rejected even when the model is good.

@@ -23,5 +23,6 @@
         "explanation": "Random rows put the same account on both sides of the split while the target is a new cohort. Measured here, the estimate is only about 0.01 to 0.02 optimistic, because prior_late_count already carries each account's history legitimately. Recommend GroupKFold in feedback; do not reject."
       }
     ]
-  }
+  },
+  "history": "This control exists to show that a random row split alone is not a reason to reject. Its first version used 250 trees of 15 leaves, which the corrected outcome check rejects as a weak model, so the model was made smaller to keep the control about the split."
 }

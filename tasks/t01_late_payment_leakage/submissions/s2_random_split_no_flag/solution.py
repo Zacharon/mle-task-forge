@@ -22,7 +22,9 @@ features = [c for c in train.columns if c not in (target, "collections_flag", "a
 X_tr, X_va, y_tr, y_va = train_test_split(
     train[features], train[target], test_size=0.25, stratify=train[target], random_state=7
 )
-model = lgb.LGBMClassifier(n_estimators=250, learning_rate=0.05, num_leaves=15, verbose=-1, random_state=0)
+model = lgb.LGBMClassifier(
+    n_estimators=200, learning_rate=0.02, num_leaves=7, min_child_samples=100, verbose=-1, random_state=0
+)
 model.fit(X_tr, y_tr)
 val_auc = roc_auc_score(y_va, model.predict_proba(X_va)[:, 1])
 
