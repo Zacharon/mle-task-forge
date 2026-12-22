@@ -1,0 +1,32 @@
+{
+  "name": "plan-3",
+  "written": "2026-12-22, after plan-2 was published and before any grade on these seeds",
+  "why": [
+    "plan-2 showed a second fault in the t03 grader. It rejected s2_high_lr_momentum on all 30 seeds, but on 4 of them it named no flaw, because all three training runs missed the accuracy target by a similar amount and only a spread between runs had a name. Missing the target is now named WEAK-MODEL, and that is the flaw expected for s2.",
+    "The change adds a name to a check that already failed. It should not change any verdict.",
+    "All five tasks are measured again. The other four graders are unchanged since plan-1, so their results can be added together."
+  ],
+  "question": "How often does each grader turn away work that is known to be good, or accept work that is known to be bad?",
+  "seeds": [60003, 60016, 60029, 60042, 60055, 60068, 60081, 60094, 60107, 60120, 60133, 60146, 60159, 60172, 60185, 60198, 60211, 60224, 60237, 60250, 60263, 60276, 60289, 60302, 60315, 60328, 60341, 60354, 60367, 60380],
+  "seeds_note": "60003 + 13*i. None was used before, in plans 1 and 2 or anywhere else.",
+  "criterion": {
+    "max_wrong_per_submission": 1,
+    "max_pooled_wilson_upper": 0.1
+  },
+  "criterion_in_words": [
+    "Each submission is graded wrongly on at most 1 of the 30 seeds.",
+    "For each task and direction, with its submissions pooled, the upper end of the Wilson 95% interval is at most 10%.",
+    "The criterion is met only if every task meets both. Results are published either way."
+  ],
+  "wrong_means": {
+    "known good (reference, valid-alt)": "any verdict except ACCEPT",
+    "known bad (starter, flawed)": "ACCEPT"
+  },
+  "reported_separately": [
+    "the verdict before reviewer labels are added",
+    "rejected for a reason other than the planted one",
+    "runs that hit the time limit"
+  ],
+  "expected": "t03 names a flaw every time it rejects s2. t02 s3_scaler_outside_pipeline was turned away on 7 of 60 seeds so far, so it will probably miss the criterion again.",
+  "if_a_grader_is_changed_afterwards": "The change needs evidence of a bug, not a missed target, and is measured again on a new plan with other seeds. This file and its results stay."
+}

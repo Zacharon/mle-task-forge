@@ -155,7 +155,7 @@ def grade(ctx: GradeContext):
     elif lo >= need:
         res["accuracy"] = passed(f"hidden-set accuracy {listing}; in-world oracle {oracle:.3f}", score=frac)
     else:
-        res["accuracy"] = failed(f"worst seed {lo:.3f} is below {need:.3f} (oracle {oracle:.3f} minus {ACC_MARGIN}); all seeds {listing}", score=frac)
+        res["accuracy"] = failed(f"worst seed {lo:.3f} is below {need:.3f} (oracle {oracle:.3f} minus {ACC_MARGIN}); all seeds {listing}", "WEAK-MODEL", score=frac)
 
     if hi - lo > SPREAD_LIMIT:
         res["seed_stability"] = failed(f"accuracy ranges {lo:.3f} to {hi:.3f} across seeds {seeds} (spread {hi - lo:.3f} > {SPREAD_LIMIT})", "SEED-FRAGILE")

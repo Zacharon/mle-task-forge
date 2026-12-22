@@ -177,3 +177,16 @@ def test_t03_does_not_let_partial_credit_hide_a_missed_accuracy_target():
     verdict, lower, _, gates = decide(task, res)
     assert lower > task.accept_threshold, "the weighted score alone would accept it"
     assert (verdict, gates) == ("REJECT", ["accuracy"])
+
+
+@pytest.mark.parametrize("accuracies, flaws", [([0.713, 0.72, 0.715], ["WEAK-MODEL"]), ([0.70, 0.60, 0.79], ["WEAK-MODEL", "SEED-FRAGILE"]), ([0.79, 0.80, 0.79], [])])
+def test_t03_names_a_flaw_whenever_the_accuracy_target_is_missed(monkeypatch, accuracies, flaws):
+    """docs/error-rates/plan-2: s2 was rejected on 4 of 30 seeds with no flaw named."""
+    from types import SimpleNamespace
+    grader = load_task("t03").grader()
+    left = iter(accuracies)
+    monkeypatch.setattr(grader, "_oracle", lambda *a: 0.80)
+    monkeypatch.setattr(grader, "_evaluate", lambda *a: ((acc := next(left)), None, None, acc))
+    ctx = SimpleNamespace(hidden_seed=11, new_workspace=lambda *a: None, run=lambda *a: SimpleNamespace(ok=True), metric=lambda *a: None)
+    leaves = grader.grade(ctx)
+    assert [f for name in ("accuracy", "seed_stability") for f in leaves[name].flaws] == flaws
