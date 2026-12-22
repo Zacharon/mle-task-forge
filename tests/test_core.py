@@ -142,23 +142,28 @@ def test_expected_auc_is_the_average_over_draws_of_outcomes(t01_world):
     assert t01_world.expected_auc(p, guess) == pytest.approx(np.mean(draws), abs=0.002)
 
 
-def test_t01_pass_mark_separates_a_simple_model_from_the_untuned_booster(t01_world):
-    """The booster was this task's reference and set its own pass mark. One hidden seed; see docs/T01_PASS_MARK.md for 30."""
+@pytest.mark.parametrize("hidden_seed", [11, 70016, 70341])
+def test_t01_pass_mark_separates_a_simple_model_from_the_untuned_booster(t01_world, hidden_seed):
+    """The booster was this task's reference and set its own pass mark. See docs/T01_PASS_MARK.md for 30 hidden seeds.
+
+    Averaged over three datasets it passed by luck on the last two seeds (docs/error-rates/plan-4).
+    """
     import re
 
     import lightgbm as lgb
     from sklearn.linear_model import LogisticRegression
     from sklearn.pipeline import make_pipeline
     from sklearn.preprocessing import StandardScaler
-    limit = float(re.search(r"^AUC_SHORTFALL = ([\d.]+)", (T01 / "hidden" / "grader.py").read_text(encoding="utf-8"), re.M)[1])
+    grader = (T01 / "hidden" / "grader.py").read_text(encoding="utf-8")
+    limit, worlds = (float(re.search(rf"^{name} = ([\d.]+)", grader, re.M)[1]) for name in ("AUC_SHORTFALL", "WORLDS"))
     cols = ["plan", "region", "monthly_charge", "tenure_months", "logins_30d", "tickets_30d", "autopay", "prior_late_count"]
     models = {
         "simple": make_pipeline(StandardScaler(), LogisticRegression(max_iter=2000)),
         "untuned": lgb.LGBMClassifier(n_estimators=300, learning_rate=0.05, num_leaves=15, min_child_samples=40,
-                                      verbose=-1, random_state=0),
+                                      verbose=-1, random_state=0, n_jobs=1),
     }
     short = {name: [] for name in models}
-    for seed in (11, 1011, 2011):
+    for seed in (hidden_seed + 1000 * i for i in range(int(worlds))):
         train, score, _ = t01_world.make_world(seed)
         p = t01_world.best_possible(score)
         for name, model in models.items():
