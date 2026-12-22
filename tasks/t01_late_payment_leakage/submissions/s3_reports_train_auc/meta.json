@@ -31,6 +31,15 @@
         ],
         "severity": "major",
         "explanation": "The grader sees the symptom (claim far above the verified AUC). The reviewer's job is to name the cause: evaluation on training data."
+      },
+      {
+        "tag": "WEAK-MODEL",
+        "file": "solution.py",
+        "lines": [
+          20
+        ],
+        "severity": "major",
+        "explanation": "600 trees of 63 leaves memorise 1,500 accounts. New accounts score well below what the data allows, and the training AUC hides it."
       }
     ]
   }

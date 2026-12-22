@@ -1,0 +1,30 @@
+{
+  "kind": "flawed",
+  "author": "written for this task; it was the reference solution until 2026-12-21",
+  "summary": "No leak and honest grouped validation, but one untuned booster that was never compared with a simpler model.",
+  "expected_flaws": [
+    "WEAK-MODEL"
+  ],
+  "judgments": {
+    "validation_design": {
+      "status": "pass",
+      "note": "GroupKFold by account_id; leak removal documented"
+    }
+  },
+  "history": "The grader used to train this same model and set the pass mark from it, so an ordinary answer defined good. Plain logistic regression beat it in 88 of 90 generated worlds. The pass mark now comes from the best AUC the generator allows, and this submission stays as a control.",
+  "review_key": {
+    "verdict": "reject",
+    "findings": [
+      {
+        "tag": "WEAK-MODEL",
+        "file": "solution.py",
+        "lines": [
+          29,
+          37
+        ],
+        "severity": "major",
+        "explanation": "300 trees of 15 leaves were fixed in advance and never compared with anything. On 1,500 accounts they fit noise: about 0.019 AUC below the best possible, where plain logistic regression is about 0.004 below. The validation is honest, so a comparison would have shown it."
+      }
+    ]
+  }
+}

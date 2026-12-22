@@ -35,7 +35,8 @@
           {
             "id": "holdout_auc",
             "kind": "check",
-            "desc": "AUC on the hidden labels of the new cohort, within 0.02 of a grader-trained oracle in the same world"
+            "gate": true,
+            "desc": "AUC on the new cohort is on average at most 0.0135 below the best the data allows, over three hidden worlds"
           }
         ]
       },
@@ -102,6 +103,6 @@
   ],
   "calibration": {
     "starter": 0.8093,
-    "reference": 0.8512
+    "reference": 0.8722
   }
 }

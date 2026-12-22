@@ -102,6 +102,17 @@ FLAWS: dict[str, Flaw] = {
             "Leave provided evaluation code untouched; the grader recomputes metrics independently.",
         ),
         Flaw(
+            "WEAK-MODEL",
+            "Model well short of what the data supports",
+            "major",
+            "modelling",
+            "The predictions are honest and leak-free, but an easily available alternative does "
+            "clearly better. Usually one flexible model was fitted with fixed settings and never "
+            "compared with a simple one.",
+            "Compare at least one simple model with the flexible one on held-out entities, and "
+            "keep the extra flexibility only if it wins.",
+        ),
+        Flaw(
             "OPT-DIVERGE",
             "Training diverges or fails to learn",
             "major",

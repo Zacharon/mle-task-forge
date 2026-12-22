@@ -21,7 +21,7 @@ Use this checklist before writing any grader code. Items marked ABC are from the
 3. **Generate data from a seed drawn at grading time.** Then memorised answers fail, and a recorded seed still replays the exact run.
 4. **Keep labels out of the workspace** (ABC T.5). The grader holds them in its own process and passes the submission only public files. Grading code never runs inside the submission's process (SplitBench, arXiv 2611.27860).
 5. **Recompute every metric.** Treat the submission's report as a *claim* and compare it with what you measured (RewardHackingAgents, arXiv 2603.11337). The claim gap is often the single most diagnostic number.
-6. **Anchor thresholds in the same world.** Train a baseline and an oracle on the same generated data and score the submission between them. A fixed threshold either fails good work on hard seeds or passes weak work on easy ones.
+6. **Anchor thresholds in the same world.** Score the submission between a baseline and the best result the data allows. If you wrote the generator, compute that ceiling from it; do not train a model and call it the oracle. t01 did that until December 2026: its oracle was an untuned booster, so ordinary work set its own pass mark and plain logistic regression beat it. A fixed threshold either fails good work on hard seeds or passes weak work on easy ones.
 7. **Write the controls with the task:** a reference solution (oracle, ABC T.9), the starter, at least one planted-flaw submission per failure mode you care about, and at least one *different but valid* solution. Benchmarks' Last Exam (arXiv 2611.27622) found that 71.7% of confirmed defects withhold credit from compliant work, so over-strict graders are the common failure, not the rare one.
 8. **Budget is part of the spec** (Terminal-Bench 2.1, arXiv 2611.08417). Record it, and require the reference to finish well inside it.
 
@@ -36,11 +36,11 @@ Use this checklist before writing any grader code. Items marked ABC are from the
 - V5 same hidden seed, same grade
 - V6 no grader file outside `hidden/`; no label column in public scoring files
 - V7 reference uses at most a third of the budget
-- V8 reference beats starter on the primary metric on every seed
+- V8 reference beats starter on the primary metric on every seed. Pick a metric the task is about: t04 teaches reproducibility but was compared on AUC, where its starter beat the reference by luck in 5 of 20 runs, so the check failed at random. It now compares the largest difference between runs
 
 Treat a V4 failure as evidence about your answer key before you treat it as a grader bug. In t04, a submission predicting with `n_jobs=-1` was first filed as a valid alternative and a "reviewer trap". V4 rejected it. A direct test showed identical fitted trees and prediction differences of about 2e-16 between runs, from threads summing tree outputs in completion order. The key was wrong, and the record of that is kept in the submission's `meta.json`.
 
-**Then measure the false-reject rate.** Two seeds cannot show that a tolerance rejects honest work one time in ten. Run the honest designs you can think of over 30 or more worlds, look at the spread, and set the limit between that spread and the smallest flawed gap. If they overlap, average more worlds instead of moving the limit. t01 and t05 record the measured numbers beside each tolerance.
+**Then measure the false-reject rate.** Two seeds cannot show that a tolerance rejects honest work one time in ten. Run the honest designs you can think of over 30 or more worlds, look at the spread, and set the limit between that spread and the smallest flawed gap. If they overlap, remove luck instead of moving the limit: average more worlds, and where you know each row's true probability, score against that and not one draw of outcomes. In t01 the second step separated designs that three worlds alone had left overlapping. t01 and t05 record the measured numbers beside each tolerance.
 
 **Then run real models.** `forge attempt` does it in isolation. Read every rejection before counting it, because some are grader faults. Near-total acceptance means the task is saturated: keep it as a regression check and write a harder one.
 
@@ -92,7 +92,7 @@ Separate *must fix* from *note*. Say what the measurement was, not only the opin
 
 ## 6. Judges
 
-Judge leaves (`kind: judge`) stay `unknown` until labels are supplied, and the score is shown as a range. `forge judge` runs model judges blind: they see one criterion, the brief and comment-stripped code. Use disagreement to audit the labels and the criterion first. Report the agreement from before any correction, since a score computed after fixing labels is circular. Check a judge against human labels before trusting it. Recent meta-evaluations report that rubric verification by LLM judges is noisy (RuVerBench, arXiv 2606.29920), that LLM-written rubrics skew toward high scores (arXiv 2607.12835), and that most agentic-evaluation papers report no usable inter-rater statistic (arXiv 2608.00794). Until a judge has an agreement number on this task, its labels are drafts.
+Judge leaves (`kind: judge`) stay `unknown` until labels are supplied, and the score is shown as a range. `forge judge` runs model judges blind: they see one criterion, the brief and comment-stripped code. Use disagreement to audit the labels and the criterion first. Report the agreement from before any correction, since a score computed after fixing labels is circular. Check a judge against human labels before trusting it. Recent meta-evaluations report that rubric verification by LLM judges is noisy (RuVerBench, arXiv 2606.29920), that LLM-written rubrics skew toward high scores (arXiv 2607.12835), and that most agentic-evaluation papers report no usable inter-rater statistic (arXiv 2608.00794). Until a judge has an agreement number on this task, its labels are drafts. [LABELING.md](LABELING.md) sets out the study that would provide one.
 
 ## 7. Practising
 
@@ -102,4 +102,4 @@ forge practice t02 s3_scaler_outside_pipeline --show-only
 forge practice t04 s3_parallel_seeded --answers my_review.json --json
 ```
 
-The scorer weights major findings double, rewards pointing at the right lines, charges for flags not in the key, and charges for calling a minor issue a reason to reject. Eight of the 22 practice subjects should be accepted, so a reviewer who rejects everything scores poorly.
+The scorer weights major findings double, rewards pointing at the right lines, charges for flags not in the key, and charges for calling a minor issue a reason to reject. Eight of the 23 practice subjects should be accepted, so a reviewer who rejects everything scores poorly.
