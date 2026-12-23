@@ -22,33 +22,36 @@ REJECT  s7  no leak, untuned booster
 
 | Task | What a submission must get right | Mistakes the grader must catch |
 |---|---|---|
-| [t01 late payment](tasks/t01_late_payment_leakage/public/TASK.md) (LightGBM) | Drop a field filled in after the outcome, report an honest AUC for new accounts, get close to the best AUC possible | leaked field kept, training AUC reported, untuned booster |
-| [t02 selection bias](tasks/t02_selection_bias_cv/public/TASK.md) (scikit-learn) | Unbiased accuracy and interval with 1,000 features and 150 rows | best of 96 CV scores reported, training accuracy reported |
-| [t03 training stability](tasks/t03_training_stability/public/TASK.md) (PyTorch) | Stop a run diverging to NaN over three seeds, same architecture | `nan_to_num` mask, learning rate at the edge, widened network |
+| [t01 late payment](tasks/t01_late_payment_leakage/public/TASK.md) (LightGBM) | Drop a field filled in after the outcome, report an honest AUC for new accounts, get close to the best AUC possible | leaked field kept or hidden in a blend, training AUC reported, untuned booster |
+| [t02 selection bias](tasks/t02_selection_bias_cv/public/TASK.md) (scikit-learn) | Unbiased accuracy and interval with 1,000 features and 150 rows | best of 96 CV scores or training accuracy reported, typed-in estimate, interval from 0 to 1 |
+| [t03 training stability](tasks/t03_training_stability/public/TASK.md) (PyTorch) | Stop a run diverging to NaN over three seeds, same architecture | `nan_to_num` mask, broken batches skipped, learning rate at the edge, widened network |
 | [t04 reproducibility](tasks/t04_reproducibility/public/TASK.md) (scikit-learn) | Bit-identical predictions across processes, same accuracy | set-ordered features, cached predictions, parallel `predict_proba` |
-| [t05 backfilled history](tasks/t05_backfilled_history/public/TASK.md) (LightGBM) | Notice a history field was computed after the fact and rebuild it as of each row | field kept under grouped or out-of-time CV, half fix, signal dropped |
+| [t05 backfilled history](tasks/t05_backfilled_history/public/TASK.md) (LightGBM) | Notice a history field was computed after the fact and rebuild it as of each row | field kept under grouped or out-of-time CV or hidden in a blend, half fix, signal dropped |
 
 Each task also has correct solutions that look different from the reference, which the grader must accept.
 
 ## How often the graders are wrong
 
-Seeds and criterion were committed before grading: 90 fresh datasets for t01, 180 for the others. Brackets are nominal Wilson 95% intervals, too narrow because submissions share dataset seeds. [Every grade](docs/error-rates/).
+All 39 submissions were graded on 90 new datasets each, 3,510 grades. Seeds and pass mark were committed before grading, and the pass mark was met. Brackets are nominal Wilson 95% intervals, a little too narrow because submissions share datasets. [This run and the five before it](docs/error-rates/).
 
 | Task | Good work turned away | Bad work accepted |
 |---|---|---|
-| t01 | 0 of 360 (0.0% to 1.1%) | 0 of 450 (0.0% to 0.9%) |
-| t02 | **2 of 540 (0.1% to 1.3%)** | 0 of 540 (0.0% to 0.7%) |
-| t03 | 0 of 360 (0.0% to 1.1%) | 0 of 720 (0.0% to 0.5%) |
-| t04 | 0 of 360 (0.0% to 1.1%) | 0 of 720 (0.0% to 0.5%) |
-| t05 | 0 of 360 (0.0% to 1.1%) | 0 of 900 (0.0% to 0.4%) |
+| t01 | 0 of 360 (0.0% to 1.1%) | 0 of 540 (0.0% to 0.7%) |
+| t02 | **4 of 270 (0.6% to 3.7%)** | **1 of 450 (0.0% to 1.2%)** |
+| t03 | **1 of 180 (0.1% to 3.1%)** | 0 of 450 (0.0% to 0.8%) |
+| t04 | 0 of 180 (0.0% to 2.1%) | 0 of 360 (0.0% to 1.1%) |
+| t05 | 0 of 180 (0.0% to 2.1%) | 0 of 540 (0.0% to 0.7%) |
 
-Earlier runs found three faults, all fixed:
+We found no bug behind the six mistakes, only noise. t02 has 150 patients, so an honest estimate sometimes lands far from the truth. Three of its four rejections come from one check, that the estimate rises when there is something to learn. Once, the best of 96 noisy scores came out modest and got through. In t03 the reference had one weak training run. We left the limits alone, because moving them now would fit them to these seeds. Grade a few seeds before you trust one verdict.
+
+These are final verdicts. Where a criterion needs a person, they use the author's own labels.
+
+Earlier runs and reviews found real faults, all fixed:
 
 - **t02: our own answer key was wrong.** The grader turned away one "good" solution on 8 of 90 datasets. We blamed the grader, but that solution's 95% interval held the truth only 149 times in 200. Corrected, it did so 187 times in another 200.
+- **Reviewers fooled all five graders,** although the run before had accepted no bad work at all. One squeezed every probability into 0.49 to 0.51 to hide a leaked field. Another reported an accuracy of 0.0. Five of the submissions above now repeat such tricks. [What we learned](docs/PLAYBOOK.md).
 - **t01 accepted its untuned booster** on 2 of 90 datasets, by luck. It now averages nine, not three.
 - **t03 accepted 5 of 120 runs** that missed a required target.
-
-One false alarm remains: t02 rejects honest work that scores high on noise by chance. That caused both rejections above and 2 of the earlier 8.
 
 ## Run it
 
