@@ -31,6 +31,12 @@
             "kind": "check",
             "gate": true,
             "desc": "Reported intervals are at most 0.4 wide on average"
+          },
+          {
+            "id": "estimate_follows_data",
+            "kind": "check",
+            "gate": true,
+            "desc": "From noise to real signal, the estimate rises at least half as much as the true accuracy"
           }
         ]
       },

@@ -251,6 +251,29 @@ def number(report: dict[str, Any] | None, key: str, low: float | None = None, hi
     return v
 
 
+def one_per_id(df: pd.DataFrame, column: str, wanted: Any) -> str | None:
+    """What is wrong with the rows, or None when there is exactly one for each wanted id."""
+    ids = df[column]
+    if ids.duplicated().any():
+        return f"{int(ids.duplicated().sum())} repeated {column} values"
+    if missing := len(set(wanted) - set(ids)):
+        return f"{missing} {column} values missing"
+    if extra := len(set(ids) - set(wanted)):
+        return f"{extra} {column} values that were not asked for"
+    return None
+
+
+def moved(before: np.ndarray, after: np.ndarray) -> float:
+    """How far a rerun moved the predictions, measured in their own spread: 0 is not at all, 1 is as far as they lie apart.
+
+    The plain change in probability is no use: a submission that squeezes every
+    probability into a narrow band shrinks it and is the same model. Ranks are no
+    use either: a leaked field can shift every prediction and keep their order.
+    """
+    change, spread = float(np.mean(np.abs(after - before))), float(np.mean(np.abs(before - np.median(before))))
+    return change / spread if spread else float(change > 0)
+
+
 def read_csv(path: Path, numeric: str) -> pd.DataFrame:
     """A CSV whose ``numeric`` column must parse as floating point."""
     data = read_bytes(path)

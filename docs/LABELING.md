@@ -6,9 +6,9 @@ No person outside this project has labelled anything here. This page counts what
 
 | Labels | Count | Used for |
 |---|---|---|
-| Pass or fail on a judged criterion, one criterion per task | 35 | the part of a grade no program can check |
-| Accept or reject, one per practice submission | 24 | the practice answer key and the V3 and V4 checks |
-| Named flaws with lines and severity | 31 | the practice answer key |
+| Pass or fail on a judged criterion, one criterion per task | 39 | the part of a grade no program can check |
+| Accept or reject, one per practice submission | 28 | the practice answer key and the V3 and V4 checks |
+| Named flaws with lines and severity | 35 | the practice answer key |
 
 An AI agent wrote the submissions, the criteria and the labels. One author did all three, so agreement between them proves little. The measured checks do not depend on these labels: AUC against the best possible, claimed against verified score, the shuffle probe, repeat runs and runtime.
 
@@ -39,10 +39,10 @@ An AI agent wrote the submissions, the criteria and the labels. One author did a
 
 Agree the bar before starting. A reasonable one: raters agree with each other at kappa 0.7 or higher, and every disagreement between the settled labels and the key is either corrected or explained in the submission's `meta.json`.
 
-**The sample is small.** If raters matched the author on 32 of 35 criteria, the 95% interval would still run from 78% to 97%. The study can expose bad labels. It cannot establish that a model judge is reliable. For that, plan on about 100 new submissions, where 90 matches would give 83% to 94%, and have someone other than the author write them.
+**The sample is small.** If raters matched the author on 36 of 39 criteria, the 95% interval would still run from 80% to 97%. The study can expose bad labels. It cannot establish that a model judge is reliable. For that, plan on about 100 new submissions, where 90 matches would give 83% to 94%, and have someone other than the author write them.
 
 ## Effort
 
-There are 35 programs to read, counting the five starters and five reference solutions. At a guess of 10 to 15 minutes each, that is 6 to 8 hours for each rater, 2 to 3 hours to settle disagreements and half a day to prepare the blinded files. The guess is not based on a timed run. Time the pilot and replace it.
+There are 39 programs to read, counting the five starters and five reference solutions. At a guess of 10 to 15 minutes each, that is 6.5 to 10 hours for each rater, 2 to 3 hours to settle disagreements and half a day to prepare the blinded files. The guess is not based on a timed run. Time the pilot and replace it.
 
 People at that level will expect to be paid, so the cost is roughly 20 hours at their rate. Recruiting them needs the owner's decision.

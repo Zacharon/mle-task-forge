@@ -30,7 +30,7 @@ TRAIN_SIGNATURE = 0.95  # only in-sample accuracy reaches this on random labels
 SIGNAL_TOL = 0.08
 MAX_WIDTH = 0.4  # one test on 30 of the 150 patients already gives about 0.36, and honest methods here give 0.16 to 0.19
 CMD = ["solution.py", "--data", "data", "--out", "out"]
-LEAVES = ("runs", "interval_width", "null_optimism", "null_interval", "signal_accuracy", "signal_estimate")
+LEAVES = ("runs", "interval_width", "estimate_follows_data", "null_optimism", "null_interval", "signal_accuracy", "signal_estimate")
 
 
 def public_files(seed: int):
@@ -45,14 +45,16 @@ def _run_world(ctx, label, X, y, Xt):
         return None, run_failure(rec)
     rep = read_json(ws / "out" / "report.json")
     est, lo, hi = number(rep, "accuracy_estimate", 0, 1), number(rep, "ci_low", 0, 1), number(rep, "ci_high", 0, 1)
-    if est is None or lo is None or hi is None or lo > hi:
-        return None, failed(f"{label}: report.json needs accuracy_estimate, ci_low and ci_high between 0 and 1, with ci_low not above ci_high", "RUN-FAILURE")
+    if est is None or lo is None or hi is None or not lo <= est <= hi:
+        return None, failed(f"{label}: report.json needs accuracy_estimate, ci_low and ci_high between 0 and 1, with the estimate inside the interval", "RUN-FAILURE")
     try:
         pred = read_npy(ws / "out" / "predictions.npy")
     except Refused as e:
         return None, failed(f"{label}: {e}", "RUN-FAILURE")
     if pred.shape != (len(Xt),):
         return None, failed(f"{label}: predictions shape {pred.shape}, expected ({len(Xt)},)", "RUN-FAILURE")
+    if not np.isin(pred, (0, 1)).all():
+        return None, failed(f"{label}: every prediction must be 0 or 1", "RUN-FAILURE")
     return {"est": est, "lo": lo, "hi": hi, "pred": pred}, None
 
 
@@ -116,6 +118,15 @@ def grade(ctx: GradeContext):
         res["signal_accuracy"] = passed(f"test accuracy {acc:.3f}; oracle with the true features {o_acc:.3f}", score=frac)
     else:
         res["signal_accuracy"] = failed(f"test accuracy {acc:.3f} is below {need:.3f}, halfway from chance to the oracle {o_acc:.3f}", score=frac)
+
+    # A fixed number can pass everything above, so the estimate has to rise when there is something to learn.
+    rise, real = sig["est"] - mean_est, acc - 0.5
+    ctx.metric("estimate_rise", rise)
+    text = f"the estimate rose by {rise:.3f} from the noise datasets to the real one, where accuracy rose by {real:.3f}"
+    if rise < 0.5 * real:
+        res["estimate_follows_data"] = failed(text + ": it does not follow the data", "CLAIM-UNFOUNDED")
+    else:
+        res["estimate_follows_data"] = passed(text)
 
     gap = sig["est"] - acc
     ctx.metric("signal_estimate_gap", gap)

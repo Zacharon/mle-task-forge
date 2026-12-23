@@ -138,7 +138,7 @@ def markdown(s: dict[str, Any]) -> str:
     word = {"good": "good work not accepted", "bad": "bad work accepted"}
     for p in s["pooled"]:
         if p["n"]:
-            lines.append(f"| {p['task']} | {word[p['known']]} | {p['wrong']} of {p['n']} | {pct(p['rate'])} | "
+            lines.append(f"| {p['task']} | {word[p['known']]} | {p['wrong']} of {p['n']} | {pct(p['wrong'] / p['n'])} | "
                          f"{span(p)} | {'met' if p['met'] else '**not met**'} |")
     lines += ["", "## By submission", "",
               "*Automatic* columns are the verdict before any reviewer label. *Reason missed* counts grades that did not name every planted flaw.", "",

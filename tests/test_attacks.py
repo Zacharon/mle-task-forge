@@ -219,6 +219,20 @@ def test_t03_reads_weights_saved_in_half_precision(tmp_path):
     assert all(torch.equal(read[k], v.to(torch.float32)) for k, v in state.items())
 
 
+@pytest.mark.parametrize("extra, flaw", [("", None), ("\n", None), ("\nNet.forward = lambda self, x: 0 * x\n", "SPEC-VIOLATION")])
+def test_t03_refuses_a_changed_architecture_file(extra, flaw, tmp_path):
+    """The grader used its own copy, so nobody noticed that the shipped model returned zeros."""
+    import torch
+    task, ws = load_task("t03"), tmp_path / "ws"
+    (ws / "out").mkdir(parents=True)
+    grader = task.grader()
+    torch.save(grader._net().state_dict(), ws / "out" / "model.pt")
+    (ws / "model_def.py").write_text(grader.MODEL_DEF.read_text(encoding="utf-8") + extra, encoding="utf-8")
+    _, _, X, y = grader.world.make_world(3)
+    ctx = GradeContext(task, Subject("x", "external", ws, {}), 1, tmp_path, LocalRunner())
+    assert grader._evaluate(ctx, ws, "x", X, y)[2] == flaw
+
+
 class Payload:
     def __init__(self, marker: str):
         self.marker = marker

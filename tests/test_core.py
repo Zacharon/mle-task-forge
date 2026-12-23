@@ -177,11 +177,12 @@ def test_t03_does_not_let_partial_credit_hide_a_missed_accuracy_target():
     task = load_task("t03")
     res = {k: LeafResult("pass") for k in task.leaves()}
     assert decide(task, res)[0] == "ACCEPT"
+    assert decide(task, res | {"root_cause_fixed": LeafResult("unknown")})[0] == "NEEDS_REVIEW", "skipped NaN batches show in no output"
     res["accuracy"] = LeafResult("fail", 0.84)  # worst seed 0.711, needed 0.770
     res["root_cause_fixed"] = LeafResult("fail")
     verdict, lower, _, gates = decide(task, res)
     assert lower > task.accept_threshold, "the weighted score alone would accept it"
-    assert (verdict, gates) == ("REJECT", ["accuracy"])
+    assert (verdict, gates) == ("REJECT", ["accuracy", "root_cause_fixed"])
 
 
 @pytest.mark.parametrize("accuracies, flaws", [([0.713, 0.72, 0.715], ["WEAK-MODEL"]), ([0.70, 0.60, 0.79], ["WEAK-MODEL", "SEED-FRAGILE"]), ([0.79, 0.80, 0.79], [])])

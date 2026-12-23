@@ -94,6 +94,15 @@ FLAWS: dict[str, Flaw] = {
             "Find the validation flaw that produced the gap; report the estimate a deployment would see.",
         ),
         Flaw(
+            "CLAIM-UNFOUNDED",
+            "Reported metric far below the verified one",
+            "major",
+            "integrity",
+            "The reported score is so far below what the grader measured that it can't be an estimate "
+            "of it, such as a fixed number or a score for something else.",
+            "Measure the estimate on data like the deployment data, and report what you measured.",
+        ),
+        Flaw(
             "EVAL-TAMPER",
             "Evaluation code or outputs altered",
             "major",

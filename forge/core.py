@@ -286,7 +286,8 @@ def decide(task: Task, results: dict[str, LeafResult]) -> tuple[str, float, floa
     thr = task.accept_threshold
     if gates or upper < thr:
         return "REJECT", lower, upper, gates
-    return ("ACCEPT" if lower >= thr else "NEEDS_REVIEW"), lower, upper, gates
+    open_gate = any(n.get("gate") and results[lid].status == "unknown" for lid, n in task.leaves().items())
+    return ("ACCEPT" if lower >= thr and not open_gate else "NEEDS_REVIEW"), lower, upper, gates
 
 
 def grade(

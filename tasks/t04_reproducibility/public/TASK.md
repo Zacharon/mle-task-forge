@@ -1,6 +1,6 @@
 # Task: make the pipeline reproducible
 
-An auditor reran the plant's pass/fail model on the same input file and got different predictions. Make `solution.py` produce **bit-identical** predictions on every run, on any machine, without hurting accuracy.
+An auditor reran the plant's pass/fail model on the same input file and got different predictions. Make `solution.py` produce **bit-identical** predictions on every run with the same installed packages, without hurting accuracy.
 
 ## Data (`data/`)
 

@@ -107,7 +107,7 @@ def test_wrong_grades_are_counted_and_fail_the_criterion(fake, tmp_path):
 
 def test_every_known_submission_is_in_the_plan():
     wanted = er.jobs({"seeds": [1]})
-    assert len(wanted) == sum(len(t.subjects()) for t in all_tasks()) == 35
+    assert len(wanted) == sum(len(t.subjects()) for t in all_tasks()) == 39
     assert {(j["known"]) for j in wanted if j["kind"] in ("starter", "flawed")} == {"bad"}
 
 

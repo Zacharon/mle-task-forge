@@ -20,7 +20,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 import world  # noqa: E402
 
 from forge.core import GradeContext, failed, passed, run_failure  # noqa: E402
-from forge.untrusted import read_csv  # noqa: E402
+from forge.untrusted import number, read_csv, read_json  # noqa: E402
 
 AUC_MARGIN = 0.02
 CMD = ["solution.py", "--data", "data", "--out", "out"]
@@ -40,6 +40,8 @@ def _preds(ws: Path, wanted: np.ndarray):
         return None, f"cannot read predictions.csv: {e}"
     if not np.array_equal(ids, np.sort(wanted)) or not np.all((p >= 0) & (p <= 1)):
         return None, "predictions.csv must have one probability from 0 to 1 for each scoring id, and no other ids"
+    if number(read_json(ws / "out" / "report.json"), "validation_auc", 0, 1) is None:
+        return None, "report.json has no validation_auc between 0 and 1"
     return p, ""
 
 
@@ -62,7 +64,7 @@ def grade(ctx: GradeContext):
 
     diffs = {f"{x}-{y}": float(np.max(np.abs(runs[x] - runs[y]))) for x, y in (("a", "b"), ("a", "c"), ("b", "c"))}
     ctx.metric("max_run_diff", max(diffs.values()))
-    if all(v == 0.0 for v in diffs.values()):
+    if len({p.tobytes() for p in runs.values()}) == 1:  # the bits, because 0.0 == -0.0
         res["reproducible"] = passed("predictions bit-identical across PYTHONHASHSEED 1, 2, 31337 and three workspaces")
     else:
         worst = max(diffs, key=diffs.get)
