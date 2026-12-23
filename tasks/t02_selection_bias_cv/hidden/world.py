@@ -16,7 +16,9 @@ N_TRAIN, P, N_TEST, N_INFORMATIVE = 150, 1000, 2000, 5
 
 
 def _npy(a: np.ndarray) -> bytes:
-    b = io.BytesIO(); np.save(b, a, allow_pickle=False); return b.getvalue()
+    b = io.BytesIO()
+    np.save(b, a, allow_pickle=False)
+    return b.getvalue()
 
 
 def null_world(seed: int):
@@ -43,7 +45,8 @@ def signal_world(seed: int):
         X = rng.normal(size=(n, P))
         y = (X @ w + rng.normal(0, 1.0, n) > 0).astype(int)
         return X.astype(np.float32), y
-    X, y = draw(4 * N_TRAIN); Xt, yt = draw(N_TEST)
+    X, y = draw(4 * N_TRAIN)
+    Xt, yt = draw(N_TEST)
     keep = rng.permutation(np.concatenate([np.flatnonzero(y == c)[:N_TRAIN // 2] for c in (0, 1)]))
     X, y = X[keep], y[keep]
     return X, y, Xt, yt

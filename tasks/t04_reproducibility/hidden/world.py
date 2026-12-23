@@ -26,5 +26,7 @@ def make_world(seed: int, n_train: int = 3000, n_score: int = 2000):
 def public_files(seed: int):
     train, score, labels = make_world(seed)
     def csv(d):
-        b = io.StringIO(); d.to_csv(b, index=False, lineterminator="\n"); return b.getvalue()
+        b = io.StringIO()
+        d.to_csv(b, index=False, lineterminator="\n")
+        return b.getvalue()
     return {"data/train.csv": csv(train), "data/score.csv": csv(score)}, labels

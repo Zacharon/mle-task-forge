@@ -17,7 +17,7 @@ The data is synthetic. Which submissions count as good or bad, and the reviewer 
 | t04_reproducibility | good work not accepted | 0 of 180 | 0.0% | 0.0% to 2.1% | met |
 | t04_reproducibility | bad work accepted | 0 of 360 | 0.0% | 0.0% to 1.1% | met |
 | t05_backfilled_history | good work not accepted | 0 of 180 | 0.0% | 0.0% to 2.1% | met |
-| t05_backfilled_history | bad work accepted | 0 of 450 | 0.0% | 0.0% to 0.9% | met |
+| t05_backfilled_history | bad work accepted | 0 of 450 | 0.0% | 0.0% to 0.8% | met |
 
 ## By submission
 

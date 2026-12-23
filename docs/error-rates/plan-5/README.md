@@ -9,7 +9,7 @@ The data is synthetic. Which submissions count as good or bad, and the reviewer 
 | Task | Direction | Wrong | Rate | Wilson 95% | Criterion |
 |---|---|---|---|---|---|
 | t01_late_payment_leakage | good work not accepted | 0 of 360 | 0.0% | 0.0% to 1.1% | met |
-| t01_late_payment_leakage | bad work accepted | 0 of 450 | 0.0% | 0.0% to 0.9% | met |
+| t01_late_payment_leakage | bad work accepted | 0 of 450 | 0.0% | 0.0% to 0.8% | met |
 | t02_selection_bias_cv | good work not accepted | 2 of 270 | 0.7% | 0.2% to 2.7% | met |
 | t02_selection_bias_cv | bad work accepted | 0 of 270 | 0.0% | 0.0% to 1.4% | met |
 | t03_training_stability | good work not accepted | 0 of 180 | 0.0% | 0.0% to 2.1% | met |
@@ -17,7 +17,7 @@ The data is synthetic. Which submissions count as good or bad, and the reviewer 
 | t04_reproducibility | good work not accepted | 0 of 180 | 0.0% | 0.0% to 2.1% | met |
 | t04_reproducibility | bad work accepted | 0 of 360 | 0.0% | 0.0% to 1.1% | met |
 | t05_backfilled_history | good work not accepted | 0 of 180 | 0.0% | 0.0% to 2.1% | met |
-| t05_backfilled_history | bad work accepted | 0 of 450 | 0.0% | 0.0% to 0.9% | met |
+| t05_backfilled_history | bad work accepted | 0 of 450 | 0.0% | 0.0% to 0.8% | met |
 
 ## By submission
 

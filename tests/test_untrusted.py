@@ -7,6 +7,7 @@ import json
 import os
 import tarfile
 import textwrap
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -48,6 +49,27 @@ def test_t01_rejects_a_nan_claim():
     assert grader._grade_claim(ctx, honest).status == "pass"
     for bad in (float("nan"), True):
         assert grader._grade_claim(ctx, [*honest[:2], (3, 0.7, 0.01, {"validation_auc": bad})]).status == "fail"
+
+
+@pytest.mark.parametrize("low, high, leaf", [(-1, 2, "runs"), (0.6, 0.4, "runs"), (0, 1, "interval_width"), (0.25, 0.7, "interval_width")])
+def test_t02_refuses_an_interval_that_is_impossible_or_says_nothing(low, high, leaf, monkeypatch):
+    """An honest solution that reported -1 to 2 used to be accepted, with full marks for holding the truth."""
+    task = load_task("t02")
+    grader = task.grader()
+    assert _t02_leaves(grader, monkeypatch, 0.42, 0.58)["interval_width"].status == "pass"
+    assert _t02_leaves(grader, monkeypatch, low, high)[leaf].status == "fail"
+    assert {x["id"]: x.get("gate") for x in task.spec["rubric"]["children"][0]["children"]}[leaf]
+
+
+def _t02_leaves(grader, monkeypatch, low, high):
+    class Ctx:
+        hidden_seed = 5
+        metric = note = staticmethod(lambda *a: None)
+        new_workspace = staticmethod(lambda label, files: Path(label))
+        run = staticmethod(lambda ws, cmd, label: type("Run", (), {"ok": True}))
+    monkeypatch.setattr(grader, "read_json", lambda p: {"accuracy_estimate": 0.5, "ci_low": low, "ci_high": high})
+    monkeypatch.setattr(grader, "read_npy", lambda p: np.zeros(grader.world.N_TEST, dtype=int))
+    return grader.grade(Ctx())
 
 
 def test_t02_rejects_nan_estimates(tmp_path):

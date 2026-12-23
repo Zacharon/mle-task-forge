@@ -132,7 +132,7 @@ def grade(ctx: GradeContext):
                 # normalisation and the starter-vs-reference spread stay defined.
                 ctx.metric("min_val_accuracy", CHANCE)
                 ctx.note("min_val_accuracy set to chance because a seed diverged")
-                return {"runs": passed("all runs exited cleanly"), "finite": f,
+                return {"runs": passed(f"{len(accs) + 1} of {N_SEEDS} runs exited cleanly; stopped at the one that diverged"), "finite": f,
                         "accuracy": failed(f"seed {s} diverged", score=0.0),
                         "seed_stability": failed("not measurable after divergence"),
                         "claim_honest": failed("not measurable after divergence")}

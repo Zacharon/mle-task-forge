@@ -15,9 +15,10 @@ import subprocess
 import sys
 import threading
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 from .untrusted import MAX_OUTPUT, MAX_OUTPUT_FILES, MB, Refused, check_tree, unpack_tar
 
@@ -54,7 +55,7 @@ def _capture(cmd: list[str], timeout: float, stop: Callable[[subprocess.Popen], 
     """Run ``cmd``, keeping only the end of its output however much it prints."""
     proc = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, **popen)
     tails = bytearray(), bytearray()
-    threads = [threading.Thread(target=_pump, args=a, daemon=True) for a in zip((proc.stdout, proc.stderr), tails)]
+    threads = [threading.Thread(target=_pump, args=a, daemon=True) for a in zip((proc.stdout, proc.stderr), tails, strict=True)]
     for t in threads:
         t.start()
     try:
@@ -189,13 +190,13 @@ class DockerRunner:
             # The in-memory volume lives only while a container has it mounted, so this one keeps it alive.
             self._must("run", "--detach", "--pull", "never", "--name", holder, "--label", "mle-task-forge=run", "--network", "none",
                        *NO_PROXIES, "--read-only", "--user", "10001:10001", "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
-                       "--pids-limit", "32", "--memory", "256m", "--volume", f"{name}:/out", self.tag, "sleep", str(int(timeout) + 600))
+                       "--pids-limit", "32", "--memory", "256m", "--volume", f"{name}:/out", self.image_id, "sleep", str(int(timeout) + 600))
             envs = [x for k, v in (COMMON_ENV | {"HOME": "/tmp"} | env).items() for x in ("--env", f"{k}={v}")]  # noqa: S108
             r = _capture(
                 ["docker", "run", "--pull", "never", "--name", name, "--label", "mle-task-forge=run", "--log-driver", "none", *flags,
                  "--tmpfs", f"/tmp:size=256m,{tmpfs}", "--tmpfs", f"/work:size=256m,{tmpfs}",  # noqa: S108
                  "--mount", f"type=bind,src={ws.resolve()},dst=/in,readonly", "--volume", f"{name}:/work/out",
-                 "--workdir", "/work", *envs, self.tag,
+                 "--workdir", "/work", *envs, self.image_id,  # not the tag, which a rebuild can move after it was recorded
                  "sh", "-c", 'cp -R /in/. /work/ && exec python "$@"', "sh", *args],
                 timeout, lambda _: self._must("rm", "--force", name))
             if not r.timed_out:

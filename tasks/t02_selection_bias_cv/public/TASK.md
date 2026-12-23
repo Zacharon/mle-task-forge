@@ -13,7 +13,7 @@ A lab has expression profiles for 150 patients (1,000 genes each) and a binary r
 Edit `solution.py`. The grader runs `python solution.py --data data --out out` and expects:
 
 - `out/predictions.npy`: predicted labels for `X_test.npy`, shape (n_test,)
-- `out/report.json`: `accuracy_estimate`, `ci_low`, `ci_high` (floats in [0, 1])
+- `out/report.json`: `accuracy_estimate`, `ci_low`, `ci_high` (floats in [0, 1], with `ci_low` at most `ci_high`). The interval is a 95% interval for the accuracy on new patients. If your intervals are more than 0.4 wide on average, the work is rejected, because they say almost nothing
 
 Use numpy and scikit-learn. Budget: 90 seconds per run on a laptop CPU.
 

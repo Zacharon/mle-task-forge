@@ -70,6 +70,13 @@ def test_old_rows_are_not_reused_after_a_grader_changes(fake, tmp_path):
     assert len(calls) == 12
 
 
+def test_rows_of_another_public_seed_are_not_reused():
+    """A report used to call a plan finished with rows graded on other training seeds than the plan names."""
+    mine, other = ({"seeds": [1], "run_seeds": [s]} for s in (7, 8))
+    a, b = er.jobs(mine, "t03")[0], er.jobs(other, "t03")[0]
+    assert er.key(a) != er.key(b) and er.key(a) == er.key({**a, "verdict": "ACCEPT"})
+
+
 def test_a_crash_is_not_a_verdict_and_is_retried(fake, tmp_path):
     calls, state = fake
     state["crash"] = {("ref", 2)}
@@ -100,7 +107,7 @@ def test_wrong_grades_are_counted_and_fail_the_criterion(fake, tmp_path):
 
 def test_every_known_submission_is_in_the_plan():
     wanted = er.jobs({"seeds": [1]})
-    assert len(wanted) == sum(len(t.subjects()) for t in all_tasks()) == 34
+    assert len(wanted) == sum(len(t.subjects()) for t in all_tasks()) == 35
     assert {(j["known"]) for j in wanted if j["kind"] in ("starter", "flawed")} == {"bad"}
 
 

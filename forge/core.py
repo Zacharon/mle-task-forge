@@ -33,10 +33,11 @@ import sys
 import tempfile
 import threading
 import time
+from collections.abc import Callable
 from dataclasses import asdict, dataclass, field, replace
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 from .record import provenance
 from .runners import TAIL, DockerRunner, LocalRunner
@@ -304,7 +305,7 @@ def grade(
     """
     runner = runner or LocalRunner()
     run_seed = secrets.randbelow(2**31) if run_seed is None else run_seed
-    started = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    started = datetime.now(UTC).isoformat(timespec="seconds")
     run_root = Path(tempfile.mkdtemp(prefix=f"forge_{task.id[:12]}_{subject.name[:12]}_"))
     t0 = time.perf_counter()
     try:

@@ -6,8 +6,5 @@ line-length = 140
 select = ["E4", "E7", "E9", "F", "I", "B", "UP"]
 
 [lint.per-file-ignores]
-# The published grades in docs/error-rates carry a hash of these files. A tidy-up would change the hash,
-# and `forge recheck` would then say the grader is a different one. Fix these the next time the graders are measured.
-"tasks/**" = ["B007", "B905", "E702", "I001"]
-"forge/core.py" = ["UP017", "UP035"]
-"forge/runners.py" = ["B905", "UP035"]
+# The answer keys point at line numbers in these files, so their imports stay where they are.
+"tasks/*/{public,reference,submissions}/**" = ["B007", "I001"]

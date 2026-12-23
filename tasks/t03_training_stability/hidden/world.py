@@ -17,7 +17,8 @@ LABEL_NOISE = 0.05
 
 def _teacher(seed: int):
     r = np.random.default_rng([seed, 99])
-    W1 = r.normal(0, 1 / np.sqrt(D), (D, 32)); W2 = r.normal(0, 1 / np.sqrt(32), (32, K))
+    W1 = r.normal(0, 1 / np.sqrt(D), (D, 32))
+    W2 = r.normal(0, 1 / np.sqrt(32), (32, K))
     return W1, W2
 
 
@@ -40,7 +41,9 @@ def make_world(seed: int):
 
 
 def _npy(a):
-    b = io.BytesIO(); np.save(b, a, allow_pickle=False); return b.getvalue()
+    b = io.BytesIO()
+    np.save(b, a, allow_pickle=False)
+    return b.getvalue()
 
 
 def public_files(seed: int):

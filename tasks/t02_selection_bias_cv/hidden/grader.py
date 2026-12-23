@@ -28,8 +28,9 @@ N_NULL = 6
 NULL_LIMIT = 0.555  # about 2.6 standard errors above 0.5 for an honest method
 TRAIN_SIGNATURE = 0.95  # only in-sample accuracy reaches this on random labels
 SIGNAL_TOL = 0.08
+MAX_WIDTH = 0.4  # one test on 30 of the 150 patients already gives about 0.36, and honest methods here give 0.16 to 0.19
 CMD = ["solution.py", "--data", "data", "--out", "out"]
-LEAVES = ("runs", "null_optimism", "null_interval", "signal_accuracy", "signal_estimate")
+LEAVES = ("runs", "interval_width", "null_optimism", "null_interval", "signal_accuracy", "signal_estimate")
 
 
 def public_files(seed: int):
@@ -43,9 +44,9 @@ def _run_world(ctx, label, X, y, Xt):
     if not rec.ok:
         return None, run_failure(rec)
     rep = read_json(ws / "out" / "report.json")
-    est, lo, hi = number(rep, "accuracy_estimate", 0, 1), number(rep, "ci_low"), number(rep, "ci_high")
-    if est is None or lo is None or hi is None:
-        return None, failed(f"{label}: report.json needs a finite accuracy_estimate between 0 and 1, ci_low and ci_high", "RUN-FAILURE")
+    est, lo, hi = number(rep, "accuracy_estimate", 0, 1), number(rep, "ci_low", 0, 1), number(rep, "ci_high", 0, 1)
+    if est is None or lo is None or hi is None or lo > hi:
+        return None, failed(f"{label}: report.json needs accuracy_estimate, ci_low and ci_high between 0 and 1, with ci_low not above ci_high", "RUN-FAILURE")
     try:
         pred = read_npy(ws / "out" / "predictions.npy")
     except Refused as e:
@@ -70,6 +71,13 @@ def grade(ctx: GradeContext):
     if err:
         return {k: err for k in LEAVES}
     res = {"runs": passed(f"{N_NULL + 1} runs completed with valid outputs")}
+
+    width = float(np.mean([n["hi"] - n["lo"] for n in (*nulls, sig)]))
+    ctx.metric("mean_interval_width", width)
+    if width > MAX_WIDTH:
+        res["interval_width"] = failed(f"the intervals are {width:.2f} wide on average, over the limit of {MAX_WIDTH}, so they say almost nothing", "SPEC-VIOLATION")
+    else:
+        res["interval_width"] = passed(f"mean interval width {width:.2f}")
 
     ests = np.array([n["est"] for n in nulls])
     mean_est = float(ests.mean())

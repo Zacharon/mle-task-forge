@@ -201,9 +201,22 @@ def test_a_pickled_model_cannot_run_code_in_the_grader(where, tmp_path, request)
     marker.unlink()
     task = load_task("t03")
     ctx = GradeContext(task, Subject("x", "external", ws, {}), 1, tmp_path, runner)
-    with pytest.raises(u.Refused, match="weights_only=True"):
+    with pytest.raises(u.Refused, match="weights_only=True: Weights only load failed"):  # PyTorch's own words, not just any failure
         task.grader()._weights(ctx, ws, "x")
     assert not marker.exists()
+
+
+def test_t03_reads_weights_saved_in_half_precision(tmp_path):
+    """NumPy has no bfloat16, so the converter used to refuse a model that fits the architecture."""
+    import torch
+    task, ws = load_task("t03"), tmp_path / "ws"
+    (ws / "out").mkdir(parents=True)
+    grader = task.grader()
+    state = {k: v.to(torch.bfloat16) for k, v in grader._net().state_dict().items()}
+    torch.save(state, ws / "out" / "model.pt")
+    read = grader._weights(GradeContext(task, Subject("x", "external", ws, {}), 1, tmp_path, LocalRunner()), ws, "x")
+    grader._net().load_state_dict(read, strict=True)
+    assert all(torch.equal(read[k], v.to(torch.float32)) for k, v in state.items())
 
 
 class Payload:
@@ -376,7 +389,7 @@ def _pretend_docker(monkeypatch, stuck: set[str], listing_works: bool = True) ->
     monkeypatch.setattr("forge.runners._capture", lambda *a, **k: Outcome(0, True, "", ""))
     monkeypatch.setattr(DockerRunner, "_collect", lambda *a: None)
     runner = DockerRunner.__new__(DockerRunner)
-    runner.memory_mb, runner.cpus, runner.pids, runner.output_mb, runner.tag = 64, 1, 8, 1, "image"
+    runner.memory_mb, runner.cpus, runner.pids, runner.output_mb, runner.tag, runner.image_id = 64, 1, 8, 1, "image", "sha256:id"
     return runner, calls
 
 
@@ -392,6 +405,15 @@ def test_each_removal_is_tried_and_checked(stuck, left, monkeypatch, tmp_path):
         runner.run(tmp_path, ["solution.py"], {}, 1)
     removed = [(c[0], c[3].partition("-out")[1]) for c in calls if c[1:3] == ("rm", "--force")]
     assert removed == [("container", ""), ("container", "-out"), ("volume", "")]
+
+
+def test_the_image_that_runs_is_the_one_that_is_recorded(monkeypatch, tmp_path):
+    """The tag can move to another image between looking up its ID and starting the container."""
+    runner, calls = _pretend_docker(monkeypatch, set())
+    monkeypatch.setattr("forge.runners._capture", lambda cmd, *a, **k: calls.append(tuple(cmd[1:])) or Outcome(0, True, "", ""))
+    runner.run(tmp_path, ["solution.py"], {}, 1)
+    started = [c for c in calls if c[0] == "run"]
+    assert len(started) == 2 and all("sha256:id" in c and "image" not in c for c in started)
 
 
 def test_cleanup_that_cannot_be_checked_is_an_error_and_keeps_the_first_one(monkeypatch, tmp_path):

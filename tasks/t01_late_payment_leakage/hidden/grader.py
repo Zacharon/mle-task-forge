@@ -136,7 +136,7 @@ def _grade_claim(ctx: GradeContext, worlds):
     claims = [number(report, "validation_auc", 0, 1) for _, _, _, report in worlds]
     if None in claims:
         return failed("report.json has no validation_auc between 0 and 1", "RUN-FAILURE")
-    gaps = [c - auc for c, (_, auc, _, _) in zip(claims, worlds)]
+    gaps = [c - auc for c, (_, auc, _, _) in zip(claims, worlds, strict=True)]
     gap = float(np.mean(gaps))
     ctx.metric("claimed_auc", claims[0])
     ctx.metric("claim_gap", gap)

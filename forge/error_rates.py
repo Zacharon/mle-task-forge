@@ -4,8 +4,8 @@ A plan file (``docs/error-rates/plan-N.json``) fixes the seeds and the pass
 criterion. Every submission whose right answer is known is graded on every seed:
 a known-good one is graded wrongly when it is not accepted, a known-bad one when
 it is. One row per grade goes to ``rows.jsonl`` as soon as it is finished, so a
-stopped run carries on where it was. A row is reused only while the task, the
-harness and the submission are unchanged.
+stopped run carries on where it was. A row is reused only for the same seeds, and
+while the task, the harness and the submission are unchanged.
 """
 
 from __future__ import annotations
@@ -54,7 +54,7 @@ def jobs(plan: dict[str, Any], only: str | None = None) -> list[dict[str, Any]]:
 
 
 def key(row: dict[str, Any]) -> tuple:
-    return tuple(row[k] for k in ("task", "subject", "seed", *HASHES))
+    return tuple(row.get(k) for k in ("task", "subject", "seed", "run_seed", *HASHES))
 
 
 def run_one(job: dict[str, Any]) -> dict[str, Any]:
@@ -65,8 +65,9 @@ def run_one(job: dict[str, Any]) -> dict[str, Any]:
         g = grade(t, s, job["seed"], judgments=s.meta.get("judgments"), run_seed=job.get("run_seed"))
     except Exception as e:  # noqa: BLE001
         return {**job, "error": f"{type(e).__name__}: {e}"}
+    drawn = {} if "run_seed" in job else {"drawn_run_seed": g["run_seed"]}  # the plan left it open, so it doesn't name the row
     return {
-        **job, **{k: g[k] for k in ("run_seed", "verdict", "verdict_automatic", "score_lower", "score_upper", "gates_failed", "flaws",
+        **job, **drawn, **{k: g[k] for k in ("verdict", "verdict_automatic", "score_lower", "score_upper", "gates_failed", "flaws",
                                     "primary_value", "seconds", "environment")},
         "missed_flaws": sorted(set(s.meta.get("expected_flaws", [])) - set(g["flaws"])),
         "timed_out": any(r["timed_out"] for r in g["runs"]),
@@ -123,6 +124,7 @@ def summarise(plan: dict[str, Any], wanted: list[dict[str, Any]], rows: dict[tup
 
 def markdown(s: dict[str, Any]) -> str:
     pct = lambda x: f"{100 * x:.1f}%"  # noqa: E731
+    span = lambda p: " to ".join(map(pct, wilson(p["wrong"], p["n"])))  # noqa: E731  # the stored ends are already rounded
     seeds = s["seeds"]
     state = {True: "met", False: "NOT met", None: "not decided, the run is unfinished"}[s["criterion_met"]]
     lines = [
@@ -137,14 +139,14 @@ def markdown(s: dict[str, Any]) -> str:
     for p in s["pooled"]:
         if p["n"]:
             lines.append(f"| {p['task']} | {word[p['known']]} | {p['wrong']} of {p['n']} | {pct(p['rate'])} | "
-                         f"{pct(p['wilson95'][0])} to {pct(p['wilson95'][1])} | {'met' if p['met'] else '**not met**'} |")
+                         f"{span(p)} | {'met' if p['met'] else '**not met**'} |")
     lines += ["", "## By submission", "",
               "*Automatic* columns are the verdict before any reviewer label. *Reason missed* counts grades that did not name every planted flaw.", "",
               "| Task | Submission | Known | Wrong | Wilson 95% | Automatic wrong | Automatic undecided | Reason missed | Timed out | Criterion |",
               "|---|---|---|---|---|---|---|---|---|---|"]
     for p in s["submissions"]:
         if p["n"]:
-            lines.append(f"| {p['task'][:3]} | {p['subject']} | {p['known']} | {p['wrong']} of {p['n']} | {pct(p['wilson95'][0])} to {pct(p['wilson95'][1])} | "
+            lines.append(f"| {p['task'][:3]} | {p['subject']} | {p['known']} | {p['wrong']} of {p['n']} | {span(p)} | "
                          f"{p['automatic_wrong']} | {p['automatic_undecided']} | {p['missed_flaw']} | {p['timed_out']} | {'met' if p['met'] else '**not met**'} |")
     return "\n".join(lines) + "\n"
 
