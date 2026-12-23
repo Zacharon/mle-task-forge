@@ -14,9 +14,10 @@ import json
 import math
 import multiprocessing
 import os
+from collections.abc import Iterator
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from pathlib import Path
-from typing import Any, Iterator
+from typing import Any
 
 from .core import NOT_CODE, all_tasks, grade, load_task
 from .record import provenance

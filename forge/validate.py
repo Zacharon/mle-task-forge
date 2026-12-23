@@ -34,7 +34,6 @@ from typing import Any
 
 from .core import Task, grade, strip_volatile
 
-
 RUN_SEED = 0  # fixed, so that grading the same subject twice can be compared
 
 
@@ -78,7 +77,7 @@ def validate(task: Task, seeds: list[int], log=print) -> dict[str, Any]:
     if "reference" in subjects:
         again = grade(task, subjects["reference"], seeds[0], judgments=subjects["reference"].meta.get("judgments"), run_seed=RUN_SEED)
         same = strip_volatile(again) == strip_volatile(ref[0])
-        _check(checks, "V5 determinism", same, "reference regraded on seed %d: %s" % (seeds[0], "identical" if same else "DIFFERENT"))
+        _check(checks, "V5 determinism", same, f"reference regraded on seed {seeds[0]}: {'identical' if same else 'DIFFERENT'}")
 
     hidden_names = {p.name for p in (task.dir / "hidden").glob("*")}
     leaked = []
@@ -106,7 +105,7 @@ def validate(task: Task, seeds: list[int], log=print) -> dict[str, Any]:
                f"slowest single reference run {worst}s; budget {task.budget}s")
     pm = task.spec.get("primary_metric")
     if pm and ref and st:
-        pairs = [(r["metrics"].get(pm), s["metrics"].get(pm)) for r, s in zip(ref, st)]
+        pairs = [(r["metrics"].get(pm), s["metrics"].get(pm)) for r, s in zip(ref, st, strict=True)]
         lower_better = task.spec.get("lower_is_better", False)
         ok = all(a is not None and b is not None and ((a < b) if lower_better else (a > b)) for a, b in pairs)
         _check(checks, "V8 spread", ok, f"{pm} reference vs starter per seed: {pairs}")

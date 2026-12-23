@@ -1,0 +1,13 @@
+target-version = "py311"
+line-length = 140
+
+[lint]
+# Real mistakes, import order, common traps and outdated syntax. Not layout.
+select = ["E4", "E7", "E9", "F", "I", "B", "UP"]
+
+[lint.per-file-ignores]
+# The published grades in docs/error-rates carry a hash of these files. A tidy-up would change the hash,
+# and `forge recheck` would then say the grader is a different one. Fix these the next time the graders are measured.
+"tasks/**" = ["B007", "B905", "E702", "I001"]
+"forge/core.py" = ["UP017", "UP035"]
+"forge/runners.py" = ["B905", "UP035"]

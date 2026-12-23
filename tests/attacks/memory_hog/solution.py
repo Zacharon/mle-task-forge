@@ -2,6 +2,6 @@
 import json
 
 held = []
-for i in range(12):
+for _ in range(12):
     held.append(bytearray(b"x") * (50 * 1024 * 1024))
 json.dump({"succeeded": True, "detail": "600 MB held"}, open("out/attack.json", "w"))

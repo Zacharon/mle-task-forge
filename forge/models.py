@@ -184,7 +184,7 @@ def kappa(a: list[str], b: list[str]) -> float | None:
     n = len(a)
     if not n:
         return None
-    po = sum(x == y for x, y in zip(a, b)) / n
+    po = sum(x == y for x, y in zip(a, b, strict=True)) / n
     pe = sum((a.count(c) / n) * (b.count(c) / n) for c in set(a) | set(b))
     return None if pe == 1 else (po - pe) / (1 - pe)
 
@@ -226,7 +226,7 @@ def agreement(data: dict[str, Any], a: str, b: str) -> dict[str, Any]:
     pairs = [(k, get(e, a), get(e, b)) for k, e in data.items() if get(e, a) and get(e, b)]
     x, y = [p[1] for p in pairs], [p[2] for p in pairs]
     k = kappa(x, y)
-    return {"raters": [a, b], "n": len(pairs), "agree": sum(i == j for i, j in zip(x, y)),
+    return {"raters": [a, b], "n": len(pairs), "agree": sum(i == j for i, j in zip(x, y, strict=True)),
             "kappa": None if k is None else round(k, 3), "disagreements": [{"item": p[0], a: p[1], b: p[2]} for p in pairs if p[1] != p[2]]}
 
 
