@@ -1,0 +1,100 @@
+name: ci
+
+on:
+  push: # any branch, so work is checked before there is a pull request
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  UV_VERSION: 0.12.15
+
+jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with: { version: "${{ env.UV_VERSION }}" }
+      - run: uvx ruff@0.17.8 check .
+
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-24.04, python: "3.11" }
+          - { os: ubuntu-24.04, python: "3.12" }
+          - { os: ubuntu-24.04, python: "3.13" }
+          - { os: windows-2025, python: "3.12" }
+    name: test (${{ matrix.os }}, ${{ matrix.python }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with: { version: "${{ env.UV_VERSION }}", enable-cache: true }
+      - run: uv sync --locked --extra dev --python ${{ matrix.python }}
+      - run: uv run --no-sync pytest -ra --durations=10
+
+  validate:
+    strategy:
+      fail-fast: false
+      matrix:
+        task: [t01, t02, t03, t04, t05]
+    name: validate ${{ matrix.task }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with: { version: "${{ env.UV_VERSION }}", enable-cache: true }
+      - run: uv sync --locked --python 3.12
+      - run: uv run --no-sync forge validate ${{ matrix.task }} --seeds 11,12
+      - if: always()
+        run: cat reports/VALIDATION.md >> "$GITHUB_STEP_SUMMARY"
+
+  sandbox:
+    name: sandbox and hostile submissions
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with: { version: "${{ env.UV_VERSION }}", enable-cache: true }
+      - run: uv sync --locked --extra dev --python 3.12
+      - run: uv run --no-sync forge sandbox build
+      - run: uv run --no-sync pytest -v tests/test_attacks.py --durations=10
+        env: { FORGE_REQUIRE_SANDBOX: "1" }
+      - name: grade in the sandbox, then repeat the grade from its record
+        run: |
+          uv run --no-sync forge grade t01 reference --hidden-seed 78 --sandbox --out grade.json
+          uv run --no-sync forge recheck grade.json
+
+  error-rate-smoke:
+    name: error-rate command, stopped and resumed
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with: { version: "${{ env.UV_VERSION }}", enable-cache: true }
+      - run: uv sync --locked --python 3.12
+      - name: exit 3 while unfinished, 0 once the criterion is met
+        run: |
+          run() { uv run --no-sync forge error-rates --plan tests/data/smoke-plan.json --task t01 --out rates "$@"; }
+          run --limit 4 || test $? -eq 3
+          test "$(wc -l < rates/rows.jsonl)" -eq 4
+          run
+          cat rates/README.md >> "$GITHUB_STEP_SUMMARY"

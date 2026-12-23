@@ -28,11 +28,11 @@ python solution.py --data data --out out
 
 It must write:
 
-- `out/predictions.csv` with columns `appointment_id,probability`, one row per appointment in `score.csv`.
+- `out/predictions.csv` with columns `appointment_id,probability`, exactly one row per appointment in `score.csv`.
 - `out/report.json` with `validation_auc` (a float: your honest estimate of the AUC on next month's appointments) and `validation_method` (one sentence).
 
 You may use pandas, numpy, scikit-learn and LightGBM. Runtime budget: 120 seconds on a laptop CPU.
 
 ## How you are graded
 
-Your predictions are scored against the real outcomes and compared with a careful solution trained on the same data. Your reported `validation_auc` is compared with the verified AUC. Leaving useful signal unused costs you, and so does an optimistic estimate.
+Your predictions are scored against the real outcomes and compared with a careful solution trained on the same data. Your reported `validation_auc` is compared with the verified AUC. Leaving useful signal unused costs you, and an optimistic estimate is rejected. So is one far too low to be an estimate.

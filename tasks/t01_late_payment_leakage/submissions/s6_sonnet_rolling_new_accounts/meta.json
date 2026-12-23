@@ -8,7 +8,7 @@
       "note": "whole accounts held out, later months, new accounts only"
     }
   },
-  "history": "The first version of the grader rejected this submission: its honest estimate comes from few rows and landed 0.004 over a one-world limit. The claim check now averages three worlds, and this submission stays as a control.",
+  "history": "The first version of the grader rejected this submission: its honest estimate comes from few rows and landed 0.004 over a one-world limit. The claim check now averages several worlds, and this submission stays as a control.",
   "review_key": {
     "verdict": "accept",
     "findings": []

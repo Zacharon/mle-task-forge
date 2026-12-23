@@ -2,13 +2,14 @@
 
 The pass mark in tasks/t01_late_payment_leakage/hidden/grader.py is set from
 this table. Every design here drops collections_flag, so differences are about
-modelling only. Each row averages the shortfall over the three worlds the
-grader uses for one hidden seed, then summarises 30 hidden seeds.
+modelling only. Each row averages the shortfall over the worlds the grader uses
+for one hidden seed, then summarises 30 hidden seeds.
 
-    uv run python scripts/t01_headroom.py                   # seeds 101 to 130, used to pick the limit
-    uv run python scripts/t01_headroom.py --first-seed 501  # seeds that played no part in the choice
+    uv run python scripts/t01_headroom.py --worlds 3        # seeds 101 to 130, used to pick the limit
+    uv run python scripts/t01_headroom.py --first-seed 501 --worlds 3    # the first check on other seeds
+    uv run python scripts/t01_headroom.py --first-seed 600001            # nine worlds, as the grader does now
 
-Each takes about 3 minutes with 6 processes.
+Three worlds take about 3 minutes with 6 processes, nine about three times that.
 """
 from __future__ import annotations
 
@@ -100,18 +101,19 @@ def main() -> int:
     ap.add_argument("--workers", type=int, default=6)
     ap.add_argument("--limit", type=float, default=0.0135)
     ap.add_argument("--first-seed", type=int, default=101)
+    ap.add_argument("--worlds", type=int, default=9, help="worlds averaged for one hidden seed")
     args = ap.parse_args()
-    seeds = [s + 1000 * i for s in range(args.first_seed, args.first_seed + args.seeds) for i in range(3)]
+    seeds = [s + 1000 * i for s in range(args.first_seed, args.first_seed + args.seeds) for i in range(args.worlds)]
     with ProcessPoolExecutor(args.workers) as pool:
         gaps = pd.DataFrame(list(pool.map(one_world, seeds)))
     gaps.columns = pd.MultiIndex.from_tuples(gaps.columns)
-    mean3 = gaps.groupby(np.arange(len(gaps)) // 3).mean()
+    means = gaps.groupby(np.arange(len(gaps)) // args.worlds).mean()
     for kind, note in (("expected", "scored on true probabilities, as the grader does"),
                        ("one draw", "scored on one draw of outcomes, for comparison")):
-        g = mean3[kind]
+        g = means[kind]
         table = pd.DataFrame({"mean": g.mean(), "smallest": g.min(), "largest": g.max(),
                               "passes": (g <= args.limit).sum()}).sort_values("mean")
-        print(f"\nAUC below the best possible, {note}\n3 worlds per hidden seed, hidden seeds {args.first_seed} to {args.first_seed + args.seeds - 1}, limit {args.limit}")
+        print(f"\nAUC below the best possible, {note}\n{args.worlds} worlds per hidden seed, hidden seeds {args.first_seed} to {args.first_seed + args.seeds - 1}, limit {args.limit}")
         print(table.round(4).to_string())
     simple, old = "logistic regression, raw columns", "previous reference (LightGBM, 300 trees)"
     for kind, note in (("one draw", "on drawn outcomes"), ("expected", "on true probabilities")):

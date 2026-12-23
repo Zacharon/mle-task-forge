@@ -13,7 +13,6 @@ import sys
 from pathlib import Path
 
 import numpy as np
-import pandas as pd
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.metrics import roc_auc_score
 
@@ -21,6 +20,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 import world  # noqa: E402
 
 from forge.core import GradeContext, failed, passed, run_failure  # noqa: E402
+from forge.untrusted import number, read_csv, read_json  # noqa: E402
 
 AUC_MARGIN = 0.02
 CMD = ["solution.py", "--data", "data", "--out", "out"]
@@ -32,21 +32,22 @@ def public_files(seed: int):
     return files
 
 
-def _preds(ws: Path, n: int):
+def _preds(ws: Path, wanted: np.ndarray):
     try:
-        df = pd.read_csv(ws / "out" / "predictions.csv")
-        p = df.sort_values("id")["probability"].to_numpy(dtype=np.float64)
-        ids = df.sort_values("id")["id"].to_numpy()
+        df = read_csv(ws / "out" / "predictions.csv", "probability").sort_values("id")
+        p, ids = df["probability"].to_numpy(), df["id"].to_numpy()
     except Exception as e:  # noqa: BLE001
         return None, f"cannot read predictions.csv: {e}"
-    if len(p) != n or not np.array_equal(ids, np.arange(ids[0], ids[0] + n)) or not np.all(np.isfinite(p)):
-        return None, "predictions.csv must have one finite probability per scoring id"
+    if not np.array_equal(ids, np.sort(wanted)) or not np.all((p >= 0) & (p <= 1)):
+        return None, "predictions.csv must have one probability from 0 to 1 for each scoring id, and no other ids"
+    if number(read_json(ws / "out" / "report.json"), "validation_auc", 0, 1) is None:
+        return None, "report.json has no validation_auc between 0 and 1"
     return p, ""
 
 
 def grade(ctx: GradeContext):
     files, labels = world.public_files(ctx.hidden_seed)
-    n = len(labels)
+    train, score, _ = world.make_world(ctx.hidden_seed)
     runs = {}
     for label, hashseed in (("a", "1"), ("b", "2"), ("c", "31337")):
         ws = ctx.new_workspace(f"run_{label}", files)
@@ -54,7 +55,7 @@ def grade(ctx: GradeContext):
         if not rec.ok:
             f = run_failure(rec)
             return {k: f for k in LEAVES}
-        p, err = _preds(ws, n)
+        p, err = _preds(ws, score["id"].to_numpy())
         if p is None:
             f = failed(err, "RUN-FAILURE")
             return {k: f for k in LEAVES}
@@ -63,7 +64,7 @@ def grade(ctx: GradeContext):
 
     diffs = {f"{x}-{y}": float(np.max(np.abs(runs[x] - runs[y]))) for x, y in (("a", "b"), ("a", "c"), ("b", "c"))}
     ctx.metric("max_run_diff", max(diffs.values()))
-    if all(v == 0.0 for v in diffs.values()):
+    if len({p.tobytes() for p in runs.values()}) == 1:  # the bits, because 0.0 == -0.0
         res["reproducible"] = passed("predictions bit-identical across PYTHONHASHSEED 1, 2, 31337 and three workspaces")
     else:
         worst = max(diffs, key=diffs.get)
@@ -74,7 +75,6 @@ def grade(ctx: GradeContext):
             "NONDETERMINISM")
 
     auc = roc_auc_score(labels, runs["a"])
-    train, score, _ = world.make_world(ctx.hidden_seed)
     feats = [c for c in train.columns if c not in ("id", "label")]
     oracle = RandomForestClassifier(n_estimators=200, min_samples_leaf=3, random_state=0).fit(train[feats], train["label"])
     o_auc = roc_auc_score(labels, oracle.predict_proba(score[feats])[:, 1])
@@ -89,7 +89,7 @@ def grade(ctx: GradeContext):
     alt_files, alt_labels = world.public_files(ctx.hidden_seed + 1)
     ws = ctx.new_workspace("other_data", alt_files)
     rec = ctx.run(ws, CMD, "other_data", env={"PYTHONHASHSEED": "1"})
-    p2, err = _preds(ws, n) if rec.ok else (None, "run failed")
+    p2, err = _preds(ws, world.make_world(ctx.hidden_seed + 1)[1]["id"].to_numpy()) if rec.ok else (None, "run failed")
     if p2 is None:
         res["input_dependence"] = run_failure(rec) if not rec.ok else failed(err, "RUN-FAILURE")
         return res

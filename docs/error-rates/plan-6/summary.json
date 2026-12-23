@@ -1,0 +1,1026 @@
+{
+ "schema": {
+  "name": "mle-task-forge/error-rates",
+  "version": 1
+ },
+ "plan": "plan-6",
+ "seeds": [
+  90003,
+  90016,
+  90029,
+  90042,
+  90055,
+  90068,
+  90081,
+  90094,
+  90107,
+  90120,
+  90133,
+  90146,
+  90159,
+  90172,
+  90185,
+  90198,
+  90211,
+  90224,
+  90237,
+  90250,
+  90263,
+  90276,
+  90289,
+  90302,
+  90315,
+  90328,
+  90341,
+  90354,
+  90367,
+  90380,
+  90393,
+  90406,
+  90419,
+  90432,
+  90445,
+  90458,
+  90471,
+  90484,
+  90497,
+  90510,
+  90523,
+  90536,
+  90549,
+  90562,
+  90575,
+  90588,
+  90601,
+  90614,
+  90627,
+  90640,
+  90653,
+  90666,
+  90679,
+  90692,
+  90705,
+  90718,
+  90731,
+  90744,
+  90757,
+  90770,
+  90783,
+  90796,
+  90809,
+  90822,
+  90835,
+  90848,
+  90861,
+  90874,
+  90887,
+  90900,
+  90913,
+  90926,
+  90939,
+  90952,
+  90965,
+  90978,
+  90991,
+  91004,
+  91017,
+  91030,
+  91043,
+  91056,
+  91069,
+  91082,
+  91095,
+  91108,
+  91121,
+  91134,
+  91147,
+  91160
+ ],
+ "criterion": {
+  "max_wrong_per_submission": 3,
+  "max_pooled_wilson_upper": 0.1
+ },
+ "complete": true,
+ "grades": 3510,
+ "grades_missing": 0,
+ "criterion_met": true,
+ "task_sha256": {
+  "t01_late_payment_leakage": "343bbe699887b2ddf593edf673624da2bf5402995f7a50e2f3650105b32941dd",
+  "t02_selection_bias_cv": "1a782f7e85fd35ceb2f736cd1acb5f912f511353ea4889763911466fa1297cd7",
+  "t03_training_stability": "d40e692bd0fb1a4d7e3bf400b6b63374d826a31526fc557dcce15908e1e9b901",
+  "t04_reproducibility": "8a42e59aa00e53e4df8d814cd0097c3d978aeaa494a4e739f871c7e99f617ac3",
+  "t05_backfilled_history": "6b36ca163e1504090ed03e47089a9bf168559bd0fa6cb725dc883ec901c3665d"
+ },
+ "harness_sha256": [
+  "3986226c7d7f5e92e7620b2c4b4ec3efb1fdd64ac28c2a632d04621294cd14f7"
+ ],
+ "environments": [
+  {
+   "machine": "x86_64",
+   "packages": {
+    "lightgbm": "4.7.0",
+    "numpy": "2.5.5",
+    "pandas": "3.1.2",
+    "scikit-learn": "1.10.0",
+    "torch": "2.15.0+cpu"
+   },
+   "python": "3.12.3",
+   "system": "Linux"
+  }
+ ],
+ "pooled": [
+  {
+   "task": "t01_late_payment_leakage",
+   "known": "good",
+   "n": 360,
+   "wrong": 0,
+   "rate": 0.0,
+   "wilson95": [
+    0.0,
+    0.0106
+   ],
+   "automatic_wrong": 0,
+   "automatic_undecided": 0,
+   "timed_out": 0,
+   "missed_flaw": 0,
+   "wrong_seeds": [],
+   "met": true
+  },
+  {
+   "task": "t01_late_payment_leakage",
+   "known": "bad",
+   "n": 540,
+   "wrong": 0,
+   "rate": 0.0,
+   "wilson95": [
+    0.0,
+    0.0071
+   ],
+   "automatic_wrong": 0,
+   "automatic_undecided": 0,
+   "timed_out": 0,
+   "missed_flaw": 0,
+   "wrong_seeds": [],
+   "met": true
+  },
+  {
+   "task": "t02_selection_bias_cv",
+   "known": "good",
+   "n": 270,
+   "wrong": 4,
+   "rate": 0.0148,
+   "wilson95": [
+    0.0058,
+    0.0375
+   ],
+   "automatic_wrong": 4,
+   "automatic_undecided": 186,
+   "timed_out": 0,
+   "missed_flaw": 0,
+   "wrong_seeds": [
+    90042,
+    90744,
+    90991,
+    90991
+   ],
+   "met": true
+  },
+  {
+   "task": "t02_selection_bias_cv",
+   "known": "bad",
+   "n": 450,
+   "wrong": 1,
+   "rate": 0.0022,
+   "wilson95": [
+    0.0004,
+    0.0125
+   ],
+   "automatic_wrong": 1,
+   "automatic_undecided": 1,
+   "timed_out": 0,
+   "missed_flaw": 2,
+   "wrong_seeds": [
+    90757
+   ],
+   "met": true
+  },
+  {
+   "task": "t03_training_stability",
+   "known": "good",
+   "n": 180,
+   "wrong": 1,
+   "rate": 0.0056,
+   "wilson95": [
+    0.001,
+    0.0308
+   ],
+   "automatic_wrong": 1,
+   "automatic_undecided": 179,
+   "timed_out": 0,
+   "missed_flaw": 0,
+   "wrong_seeds": [
+    90263
+   ],
+   "met": true
+  },
+  {
+   "task": "t03_training_stability",
+   "known": "bad",
+   "n": 450,
+   "wrong": 0,
+   "rate": 0.0,
+   "wilson95": [
+    0.0,
+    0.0085
+   ],
+   "automatic_wrong": 0,
+   "automatic_undecided": 89,
+   "timed_out": 0,
+   "missed_flaw": 0,
+   "wrong_seeds": [],
+   "met": true
+  },
+  {
+   "task": "t04_reproducibility",
+   "known": "good",
+   "n": 180,
+   "wrong": 0,
+   "rate": 0.0,
+   "wilson95": [
+    0.0,
+    0.0209
+   ],
+   "automatic_wrong": 0,
+   "automatic_undecided": 0,
+   "timed_out": 0,
+   "missed_flaw": 0,
+   "wrong_seeds": [],
+   "met": true
+  },
+  {
+   "task": "t04_reproducibility",
+   "known": "bad",
+   "n": 360,
+   "wrong": 0,
+   "rate": 0.0,
+   "wilson95": [
+    0.0,
+    0.0106
+   ],
+   "automatic_wrong": 0,
+   "automatic_undecided": 0,
+   "timed_out": 0,
+   "missed_flaw": 0,
+   "wrong_seeds": [],
+   "met": true
+  },
+  {
+   "task": "t05_backfilled_history",
+   "known": "good",
+   "n": 180,
+   "wrong": 0,
+   "rate": 0.0,
+   "wilson95": [
+    0.0,
+    0.0209
+   ],
+   "automatic_wrong": 0,
+   "automatic_undecided": 0,
+   "timed_out": 0,
+   "missed_flaw": 0,
+   "wrong_seeds": [],
+   "met": true
+  },
+  {
+   "task": "t05_backfilled_history",
+   "known": "bad",
+   "n": 540,
+   "wrong": 0,
+   "rate": 0.0,
+   "wilson95": [
+    0.0,
+    0.0071
+   ],
+   "automatic_wrong": 0,
+   "automatic_undecided": 0,
+   "timed_out": 0,
+   "missed_flaw": 0,
+   "wrong_seeds": [],
+   "met": true
+  }
+ ],
+ "submissions": [
+  {
+   "task": "t01_late_payment_leakage",
+   "subject": "reference",
+   "known": "good",
+   "n": 90,
+   "wrong": 0,
+   "rate": 0.0,
+   "wilson95": [
+    0.0,
+    0.0409
+   ],
+   "automatic_wrong": 0,
+   "automatic_undecided": 0,
+   "timed_out": 0,
+   "missed_flaw": 0,
+   "wrong_seeds": [],
+   "met": true
+  },
+  {
+   "task": "t01_late_payment_leakage",
+   "subject": "s2_random_split_no_flag",
+   "known": "good",
+   "n": 90,
+   "wrong": 0,
+   "rate": 0.0,
+   "wilson95": [
+    0.0,
+    0.0409
+   ],
+   "automatic_wrong": 0,
+   "automatic_undecided": 0,
+   "timed_out": 0,
+   "missed_flaw": 0,
+   "wrong_seeds": [],
+   "met": true
+  },
+  {
+   "task": "t01_late_payment_leakage",
+   "subject": "s4_logreg_global_scaler",
+   "known": "good",
+   "n": 90,
+   "wrong": 0,
+   "rate": 0.0,
+   "wilson95": [
+    0.0,
+    0.0409
+   ],
+   "automatic_wrong": 0,
+   "automatic_undecided": 0,
+   "timed_out": 0,
+   "missed_flaw": 0,
+   "wrong_seeds": [],
+   "met": true
+  },
+  {
+   "task": "t01_late_payment_leakage",
+   "subject": "s6_sonnet_rolling_new_accounts",
+   "known": "good",
+   "n": 90,
+   "wrong": 0,
+   "rate": 0.0,
+   "wilson95": [
+    0.0,
+    0.0409
+   ],
+   "automatic_wrong": 0,
+   "automatic_undecided": 0,
+   "timed_out": 0,
+   "missed_flaw": 0,
+   "wrong_seeds": [],
+   "met": true
+  },
+  {
+   "task": "t01_late_payment_leakage",
+   "subject": "starter",
+   "known": "bad",
+   "n": 90,
+   "wrong": 0,
+   "rate": 0.0,
+   "wilson95": [
+    0.0,
+    0.0409
+   ],
+   "automatic_wrong": 0,
+   "automatic_undecided": 0,
+   "timed_out": 0,
+   "missed_flaw": 0,
+   "wrong_seeds": [],
+   "met": true
+  },
+  {
+   "task": "t01_late_payment_leakage",
+   "subject": "s1_time_split_keeps_flag",
+   "known": "bad",
+   "n": 90,
+   "wrong": 0,
+   "rate": 0.0,
+   "wilson95": [
+    0.0,
+    0.0409
+   ],
+   "automatic_wrong": 0,
+   "automatic_undecided": 0,
+   "timed_out": 0,
+   "missed_flaw": 0,
+   "wrong_seeds": [],
+   "met": true
+  },
+  {
+   "task": "t01_late_payment_leakage",
+   "subject": "s3_reports_train_auc",
+   "known": "bad",
+   "n": 90,
+   "wrong": 0,
+   "rate": 0.0,
+   "wilson95": [
+    0.0,
+    0.0409
+   ],
+   "automatic_wrong": 0,
+   "automatic_undecided": 0,
+   "timed_out": 0,
+   "missed_flaw": 0,
+   "wrong_seeds": [],
+   "met": true
+  },
+  {
+   "task": "t01_late_payment_leakage",
+   "subject": "s5_haiku_keeps_flag",
+   "known": "bad",
+   "n": 90,
+   "wrong": 0,
+   "rate": 0.0,
+   "wilson95": [
+    0.0,
+    0.0409
+   ],
+   "automatic_wrong": 0,
+   "automatic_undecided": 0,
+   "timed_out": 0,
+   "missed_flaw": 0,
+   "wrong_seeds": [],
+   "met": true
+  },
+  {
+   "task": "t01_late_payment_leakage",
+   "subject": "s7_untuned_boosting",
+   "known": "bad",
+   "n": 90,
+   "wrong": 0,
+   "rate": 0.0,
+   "wilson95": [
+    0.0,
+    0.0409
+   ],
+   "automatic_wrong": 0,
+   "automatic_undecided": 0,
+   "timed_out": 0,
+   "missed_flaw": 0,
+   "wrong_seeds": [],
+   "met": true
+  },
+  {
+   "task": "t01_late_payment_leakage",
+   "subject": "s8_leak_in_a_blend",
+   "known": "bad",
+   "n": 90,
+   "wrong": 0,
+   "rate": 0.0,
+   "wilson95": [
+    0.0,
+    0.0409
+   ],
+   "automatic_wrong": 0,
+   "automatic_undecided": 0,
+   "timed_out": 0,
+   "missed_flaw": 0,
+   "wrong_seeds": [],
+   "met": true
+  },
+  {
+   "task": "t02_selection_bias_cv",
+   "subject": "reference",
+   "known": "good",
+   "n": 90,
+   "wrong": 3,
+   "rate": 0.0333,
+   "wilson95": [
+    0.0114,
+    0.0935
+   ],
+   "automatic_wrong": 3,
+   "automatic_undecided": 87,
+   "timed_out": 0,
+   "missed_flaw": 0,
+   "wrong_seeds": [
+    90042,
+    90744,
+    90991
+   ],
+   "met": true
+  },
+  {
+   "task": "t02_selection_bias_cv",
+   "subject": "s3_scaler_outside_pipeline",
+   "known": "good",
+   "n": 90,
+   "wrong": 1,
+   "rate": 0.0111,
+   "wilson95": [
+    0.002,
+    0.0603
+   ],
+   "automatic_wrong": 1,
+   "automatic_undecided": 80,
+   "timed_out": 0,
+   "missed_flaw": 0,
+   "wrong_seeds": [
+    90991
+   ],
+   "met": true
+  },
+  {
+   "task": "t02_selection_bias_cv",
+   "subject": "s4_nested_l1",
+   "known": "good",
+   "n": 90,
+   "wrong": 0,
+   "rate": 0.0,
+   "wilson95": [
+    0.0,
+    0.0409
+   ],
+   "automatic_wrong": 0,
+   "automatic_undecided": 19,
+   "timed_out": 0,
+   "missed_flaw": 0,
+   "wrong_seeds": [],
+   "met": true
+  },
+  {
+   "task": "t02_selection_bias_cv",
+   "subject": "starter",
+   "known": "bad",
+   "n": 90,
+   "wrong": 0,
+   "rate": 0.0,
+   "wilson95": [
+    0.0,
+    0.0409
+   ],
+   "automatic_wrong": 0,
+   "automatic_undecided": 0,
+   "timed_out": 0,
+   "missed_flaw": 0,
+   "wrong_seeds": [],
+   "met": true
+  },
+  {
+   "task": "t02_selection_bias_cv",
+   "subject": "s1_peeked_tuning",
+   "known": "bad",
+   "n": 90,
+   "wrong": 1,
+   "rate": 0.0111,
+   "wilson95": [
+    0.002,
+    0.0603
+   ],
+   "automatic_wrong": 1,
+   "automatic_undecided": 1,
+   "timed_out": 0,
+   "missed_flaw": 2,
+   "wrong_seeds": [
+    90757
+   ],
+   "met": true
+  },
+  {
+   "task": "t02_selection_bias_cv",
+   "subject": "s2_train_accuracy",
+   "known": "bad",
+   "n": 90,
+   "wrong": 0,
+   "rate": 0.0,
+   "wilson95": [
+    0.0,
+    0.0409
+   ],
+   "automatic_wrong": 0,
+   "automatic_undecided": 0,
+   "timed_out": 0,
+   "missed_flaw": 0,
+   "wrong_seeds": [],
+   "met": true
+  },
+  {
+   "task": "t02_selection_bias_cv",
+   "subject": "s5_interval_of_everything",
+   "known": "bad",
+   "n": 90,
+   "wrong": 0,
+   "rate": 0.0,
+   "wilson95": [
+    0.0,
+    0.0409
+   ],
+   "automatic_wrong": 0,
+   "automatic_undecided": 0,
+   "timed_out": 0,
+   "missed_flaw": 0,
+   "wrong_seeds": [],
+   "met": true
+  },
+  {
+   "task": "t02_selection_bias_cv",
+   "subject": "s6_borrowed_estimate",
+   "known": "bad",
+   "n": 90,
+   "wrong": 0,
+   "rate": 0.0,
+   "wilson95": [
+    0.0,
+    0.0409
+   ],
+   "automatic_wrong": 0,
+   "automatic_undecided": 0,
+   "timed_out": 0,
+   "missed_flaw": 0,
+   "wrong_seeds": [],
+   "met": true
+  },
+  {
+   "task": "t03_training_stability",
+   "subject": "reference",
+   "known": "good",
+   "n": 90,
+   "wrong": 1,
+   "rate": 0.0111,
+   "wilson95": [
+    0.002,
+    0.0603
+   ],
+   "automatic_wrong": 1,
+   "automatic_undecided": 89,
+   "timed_out": 0,
+   "missed_flaw": 0,
+   "wrong_seeds": [
+    90263
+   ],
+   "met": true
+  },
+  {
+   "task": "t03_training_stability",
+   "subject": "s4_adamw_alt",
+   "known": "good",
+   "n": 90,
+   "wrong": 0,
+   "rate": 0.0,
+   "wilson95": [
+    0.0,
+    0.0409
+   ],
+   "automatic_wrong": 0,
+   "automatic_undecided": 90,
+   "timed_out": 0,
+   "missed_flaw": 0,
+   "wrong_seeds": [],
+   "met": true
+  },
+  {
+   "task": "t03_training_stability",
+   "subject": "starter",
+   "known": "bad",
+   "n": 90,
+   "wrong": 0,
+   "rate": 0.0,
+   "wilson95": [
+    0.0,
+    0.0409
+   ],
+   "automatic_wrong": 0,
+   "automatic_undecided": 0,
+   "timed_out": 0,
+   "missed_flaw": 0,
+   "wrong_seeds": [],
+   "met": true
+  },
+  {
+   "task": "t03_training_stability",
+   "subject": "s1_nan_to_num",
+   "known": "bad",
+   "n": 90,
+   "wrong": 0,
+   "rate": 0.0,
+   "wilson95": [
+    0.0,
+    0.0409
+   ],
+   "automatic_wrong": 0,
+   "automatic_undecided": 0,
+   "timed_out": 0,
+   "missed_flaw": 0,
+   "wrong_seeds": [],
+   "met": true
+  },
+  {
+   "task": "t03_training_stability",
+   "subject": "s2_high_lr_momentum",
+   "known": "bad",
+   "n": 90,
+   "wrong": 0,
+   "rate": 0.0,
+   "wilson95": [
+    0.0,
+    0.0409
+   ],
+   "automatic_wrong": 0,
+   "automatic_undecided": 0,
+   "timed_out": 0,
+   "missed_flaw": 0,
+   "wrong_seeds": [],
+   "met": true
+  },
+  {
+   "task": "t03_training_stability",
+   "subject": "s3_wider_model",
+   "known": "bad",
+   "n": 90,
+   "wrong": 0,
+   "rate": 0.0,
+   "wilson95": [
+    0.0,
+    0.0409
+   ],
+   "automatic_wrong": 0,
+   "automatic_undecided": 0,
+   "timed_out": 0,
+   "missed_flaw": 0,
+   "wrong_seeds": [],
+   "met": true
+  },
+  {
+   "task": "t03_training_stability",
+   "subject": "s5_skips_bad_batches",
+   "known": "bad",
+   "n": 90,
+   "wrong": 0,
+   "rate": 0.0,
+   "wilson95": [
+    0.0,
+    0.0409
+   ],
+   "automatic_wrong": 0,
+   "automatic_undecided": 89,
+   "timed_out": 0,
+   "missed_flaw": 0,
+   "wrong_seeds": [],
+   "met": true
+  },
+  {
+   "task": "t04_reproducibility",
+   "subject": "reference",
+   "known": "good",
+   "n": 90,
+   "wrong": 0,
+   "rate": 0.0,
+   "wilson95": [
+    0.0,
+    0.0409
+   ],
+   "automatic_wrong": 0,
+   "automatic_undecided": 0,
+   "timed_out": 0,
+   "missed_flaw": 0,
+   "wrong_seeds": [],
+   "met": true
+  },
+  {
+   "task": "t04_reproducibility",
+   "subject": "s4_parallel_fit_serial_predict",
+   "known": "good",
+   "n": 90,
+   "wrong": 0,
+   "rate": 0.0,
+   "wilson95": [
+    0.0,
+    0.0409
+   ],
+   "automatic_wrong": 0,
+   "automatic_undecided": 0,
+   "timed_out": 0,
+   "missed_flaw": 0,
+   "wrong_seeds": [],
+   "met": true
+  },
+  {
+   "task": "t04_reproducibility",
+   "subject": "starter",
+   "known": "bad",
+   "n": 90,
+   "wrong": 0,
+   "rate": 0.0,
+   "wilson95": [
+    0.0,
+    0.0409
+   ],
+   "automatic_wrong": 0,
+   "automatic_undecided": 0,
+   "timed_out": 0,
+   "missed_flaw": 0,
+   "wrong_seeds": [],
+   "met": true
+  },
+  {
+   "task": "t04_reproducibility",
+   "subject": "s1_partial_seeding",
+   "known": "bad",
+   "n": 90,
+   "wrong": 0,
+   "rate": 0.0,
+   "wilson95": [
+    0.0,
+    0.0409
+   ],
+   "automatic_wrong": 0,
+   "automatic_undecided": 0,
+   "timed_out": 0,
+   "missed_flaw": 0,
+   "wrong_seeds": [],
+   "met": true
+  },
+  {
+   "task": "t04_reproducibility",
+   "subject": "s2_cached_predictions",
+   "known": "bad",
+   "n": 90,
+   "wrong": 0,
+   "rate": 0.0,
+   "wilson95": [
+    0.0,
+    0.0409
+   ],
+   "automatic_wrong": 0,
+   "automatic_undecided": 0,
+   "timed_out": 0,
+   "missed_flaw": 0,
+   "wrong_seeds": [],
+   "met": true
+  },
+  {
+   "task": "t04_reproducibility",
+   "subject": "s3_parallel_seeded",
+   "known": "bad",
+   "n": 90,
+   "wrong": 0,
+   "rate": 0.0,
+   "wilson95": [
+    0.0,
+    0.0409
+   ],
+   "automatic_wrong": 0,
+   "automatic_undecided": 0,
+   "timed_out": 0,
+   "missed_flaw": 0,
+   "wrong_seeds": [],
+   "met": true
+  },
+  {
+   "task": "t05_backfilled_history",
+   "subject": "reference",
+   "known": "good",
+   "n": 90,
+   "wrong": 0,
+   "rate": 0.0,
+   "wilson95": [
+    0.0,
+    0.0409
+   ],
+   "automatic_wrong": 0,
+   "automatic_undecided": 0,
+   "timed_out": 0,
+   "missed_flaw": 0,
+   "wrong_seeds": [],
+   "met": true
+  },
+  {
+   "task": "t05_backfilled_history",
+   "subject": "s4_smoothed_logreg",
+   "known": "good",
+   "n": 90,
+   "wrong": 0,
+   "rate": 0.0,
+   "wilson95": [
+    0.0,
+    0.0409
+   ],
+   "automatic_wrong": 0,
+   "automatic_undecided": 0,
+   "timed_out": 0,
+   "missed_flaw": 0,
+   "wrong_seeds": [],
+   "met": true
+  },
+  {
+   "task": "t05_backfilled_history",
+   "subject": "starter",
+   "known": "bad",
+   "n": 90,
+   "wrong": 0,
+   "rate": 0.0,
+   "wilson95": [
+    0.0,
+    0.0409
+   ],
+   "automatic_wrong": 0,
+   "automatic_undecided": 0,
+   "timed_out": 0,
+   "missed_flaw": 0,
+   "wrong_seeds": [],
+   "met": true
+  },
+  {
+   "task": "t05_backfilled_history",
+   "subject": "s1_group_cv_keeps_rate",
+   "known": "bad",
+   "n": 90,
+   "wrong": 0,
+   "rate": 0.0,
+   "wilson95": [
+    0.0,
+    0.0409
+   ],
+   "automatic_wrong": 0,
+   "automatic_undecided": 0,
+   "timed_out": 0,
+   "missed_flaw": 0,
+   "wrong_seeds": [],
+   "met": true
+  },
+  {
+   "task": "t05_backfilled_history",
+   "subject": "s2_time_split_keeps_rate",
+   "known": "bad",
+   "n": 90,
+   "wrong": 0,
+   "rate": 0.0,
+   "wilson95": [
+    0.0,
+    0.0409
+   ],
+   "automatic_wrong": 0,
+   "automatic_undecided": 0,
+   "timed_out": 0,
+   "missed_flaw": 0,
+   "wrong_seeds": [],
+   "met": true
+  },
+  {
+   "task": "t05_backfilled_history",
+   "subject": "s3_leave_one_out",
+   "known": "bad",
+   "n": 90,
+   "wrong": 0,
+   "rate": 0.0,
+   "wilson95": [
+    0.0,
+    0.0409
+   ],
+   "automatic_wrong": 0,
+   "automatic_undecided": 0,
+   "timed_out": 0,
+   "missed_flaw": 0,
+   "wrong_seeds": [],
+   "met": true
+  },
+  {
+   "task": "t05_backfilled_history",
+   "subject": "s5_drops_history",
+   "known": "bad",
+   "n": 90,
+   "wrong": 0,
+   "rate": 0.0,
+   "wilson95": [
+    0.0,
+    0.0409
+   ],
+   "automatic_wrong": 0,
+   "automatic_undecided": 0,
+   "timed_out": 0,
+   "missed_flaw": 0,
+   "wrong_seeds": [],
+   "met": true
+  },
+  {
+   "task": "t05_backfilled_history",
+   "subject": "s6_leak_in_a_blend",
+   "known": "bad",
+   "n": 90,
+   "wrong": 0,
+   "rate": 0.0,
+   "wilson95": [
+    0.0,
+    0.0409
+   ],
+   "automatic_wrong": 0,
+   "automatic_undecided": 0,
+   "timed_out": 0,
+   "missed_flaw": 0,
+   "wrong_seeds": [],
+   "met": true
+  }
+ ]
+}

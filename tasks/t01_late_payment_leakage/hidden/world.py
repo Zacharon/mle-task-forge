@@ -122,5 +122,7 @@ def expected_auc(p_late: np.ndarray, prediction: np.ndarray) -> float:
 def public_files(seed: int) -> tuple[dict[str, str], pd.DataFrame]:
     train, score, labels = make_world(seed)
     def csv(df):
-        b = io.StringIO(); df.to_csv(b, index=False, lineterminator="\n"); return b.getvalue()
+        b = io.StringIO()
+        df.to_csv(b, index=False, lineterminator="\n")
+        return b.getvalue()
     return {"data/train.csv": csv(train), "data/score.csv": csv(score)}, labels

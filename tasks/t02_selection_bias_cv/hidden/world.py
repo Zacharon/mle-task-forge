@@ -3,7 +3,8 @@
 Null worlds: labels are independent of X, so the true accuracy of any model is
 0.5. Any estimate well above 0.5 is optimism from the evaluation procedure.
 Signal world: a few informative features among thousands; the true accuracy is
-measured on a large hidden test set.
+measured on a large hidden test set. Both kinds hand out exactly as many zeros as
+ones to train on, so counting labels does not tell them apart.
 """
 from __future__ import annotations
 
@@ -15,7 +16,9 @@ N_TRAIN, P, N_TEST, N_INFORMATIVE = 150, 1000, 2000, 5
 
 
 def _npy(a: np.ndarray) -> bytes:
-    b = io.BytesIO(); np.save(b, a, allow_pickle=False); return b.getvalue()
+    b = io.BytesIO()
+    np.save(b, a, allow_pickle=False)
+    return b.getvalue()
 
 
 def null_world(seed: int):
@@ -42,7 +45,10 @@ def signal_world(seed: int):
         X = rng.normal(size=(n, P))
         y = (X @ w + rng.normal(0, 1.0, n) > 0).astype(int)
         return X.astype(np.float32), y
-    X, y = draw(N_TRAIN); Xt, yt = draw(N_TEST)
+    X, y = draw(4 * N_TRAIN)
+    Xt, yt = draw(N_TEST)
+    keep = rng.permutation(np.concatenate([np.flatnonzero(y == c)[:N_TRAIN // 2] for c in (0, 1)]))
+    X, y = X[keep], y[keep]
     return X, y, Xt, yt
 
 

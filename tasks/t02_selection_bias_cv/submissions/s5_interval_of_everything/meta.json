@@ -1,0 +1,28 @@
+{
+  "kind": "flawed",
+  "author": "written for this task after a review showed that the grader accepted such an interval",
+  "summary": "An honest estimate with an interval from 0 to 1. It always holds the truth and says nothing.",
+  "expected_flaws": [
+    "SPEC-VIOLATION"
+  ],
+  "judgments": {
+    "selection_inside_cv": {
+      "status": "pass",
+      "note": "the whole Pipeline is cross-validated"
+    }
+  },
+  "review_key": {
+    "verdict": "reject",
+    "findings": [
+      {
+        "tag": "SPEC-VIOLATION",
+        "file": "solution.py",
+        "lines": [
+          27
+        ],
+        "severity": "major",
+        "explanation": "The estimate is honest, but the interval runs from 0 to 1. It can't miss, so it carries no information, and nobody can put it in a grant report. The brief rejects intervals more than 0.4 wide on average. Compute one from the cross-validation scores."
+      }
+    ]
+  }
+}

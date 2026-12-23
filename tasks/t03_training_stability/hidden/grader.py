@@ -1,8 +1,9 @@
 """Hidden grader for t03.
 
-The architecture belongs to the grader: weights are loaded with
-``torch.load(weights_only=True)`` into the grader's own copy of ``Net``, so a
-submission cannot change the model or run code inside the evaluator. Input
+The architecture belongs to the grader: ``convert.py`` opens the weights with
+``torch.load(weights_only=True)`` in a separate run (in the container when there
+is one) and writes plain arrays, which go into the grader's own copy of ``Net``.
+A submission cannot change the model or run code inside the evaluator. Input
 standardisation is accepted only as numbers in ``preprocess.json``.
 
 Each submission trains with three seeds. Accuracy is measured on a hidden
@@ -14,6 +15,8 @@ arXiv 2411.15114).
 """
 from __future__ import annotations
 
+import os
+import random
 import sys
 from pathlib import Path
 
@@ -24,19 +27,23 @@ import torch.nn.functional as F
 sys.path.insert(0, str(Path(__file__).parent))
 import world  # noqa: E402
 
-from forge.core import GradeContext, failed, passed, read_json, run_failure  # noqa: E402
+from forge.core import GradeContext, failed, passed, run_failure  # noqa: E402
+from forge.untrusted import MAX_FILE, Refused, number, read_bytes, read_json, read_npy  # noqa: E402
 
 N_SEEDS = 3
 ACC_MARGIN = 0.03
 SPREAD_LIMIT = 0.04
 CLAIM_TOL = 0.04
+CLAIM_LOW = 0.10  # a fixed low number is not an estimate
+MODEL_DEF = Path(__file__).parent.parent / "public" / "starter" / "model_def.py"
 CHANCE = 1 / world.K
+CONVERT = Path(__file__).parent / "convert.py"
 LEAVES = ("runs", "finite", "accuracy", "seed_stability", "claim_honest")
 
 
 def _net():
     import importlib.util
-    spec = importlib.util.spec_from_file_location("t03_model_def", Path(__file__).parent.parent / "public" / "starter" / "model_def.py")
+    spec = importlib.util.spec_from_file_location("t03_model_def", MODEL_DEF)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod.Net()
@@ -64,12 +71,32 @@ def _oracle(Xtr, ytr, Xva, yva) -> float:
         return float((m((torch.from_numpy(Xva) - mean) / std).argmax(1) == torch.from_numpy(yva)).float().mean())
 
 
-def _evaluate(ws: Path, Xva, yva):
-    """Return (accuracy | None, problem | None, flaw | None, claimed)."""
+def _weights(ctx: GradeContext, ws: Path, label: str) -> dict[str, torch.Tensor]:
+    """The submitted state dict as plain tensors. Raises Refused if it cannot be read."""
+    model = read_bytes(ws / "out" / "model.pt")
+    cw = ctx.new_workspace(f"{label}_weights", {"convert.py": CONVERT.read_text(encoding="utf-8"), "model.pt": model}, submission=False)
+    rec = ctx.run(cw, ["convert.py"], f"{label}_weights")
+    if not rec.ok:
+        raise Refused(run_failure(rec).evidence)
+    keys = (read_json(cw / "out" / "keys.json") or {}).get("keys")
+    if not isinstance(keys, list) or not all(isinstance(k, str) for k in keys):
+        raise Refused("model.pt could not be converted")
+    return {k: torch.from_numpy(read_npy(cw / "out" / f"{i}.npy", 2 * MAX_FILE).astype(np.float32)) for i, k in enumerate(keys)}
+
+
+def _lines(source: bytes) -> list[bytes]:
+    return source.rstrip().splitlines()
+
+
+def _evaluate(ctx: GradeContext, ws: Path, label: str, Xva, yva):
+    """Return (accuracy | None, problem | None, flaw | None, claimed | None)."""
+    shipped = ws / "model_def.py"
     try:
-        sd = torch.load(ws / "out" / "model.pt", weights_only=True, map_location="cpu")
-    except Exception as e:  # noqa: BLE001
-        return None, f"cannot load model.pt with weights_only=True: {e}", "RUN-FAILURE", None
+        if os.path.lexists(shipped) and _lines(read_bytes(shipped)) != _lines(MODEL_DEF.read_bytes()):
+            return None, "model_def.py was changed", "SPEC-VIOLATION", None
+        sd = _weights(ctx, ws, label)
+    except Refused as e:
+        return None, str(e), "RUN-FAILURE", None
     net = _net()
     try:
         net.load_state_dict(sd, strict=True)
@@ -78,8 +105,8 @@ def _evaluate(ws: Path, Xva, yva):
     if not all(torch.isfinite(v).all() for v in sd.values()):
         return None, "weights contain NaN or infinite values", "OPT-DIVERGE", None
     X = torch.from_numpy(Xva)
-    pre = read_json(ws / "out" / "preprocess.json")
-    if pre is not None:
+    if os.path.lexists(ws / "out" / "preprocess.json"):
+        pre = read_json(ws / "out" / "preprocess.json")
         try:
             mean, std = torch.tensor(pre["mean"], dtype=torch.float32), torch.tensor(pre["std"], dtype=torch.float32)
             assert mean.shape == (X.shape[1],) and std.shape == (X.shape[1],) and torch.all(std > 0)
@@ -91,14 +118,14 @@ def _evaluate(ws: Path, Xva, yva):
         logits = net(X)
     if not torch.isfinite(logits).all():
         return None, "model outputs are not finite on validation inputs", "OPT-DIVERGE", None
-    claimed = (read_json(ws / "out" / "metrics.json") or {}).get("val_accuracy")
+    claimed = number(read_json(ws / "out" / "metrics.json"), "val_accuracy", 0, 1)
     return float((logits.argmax(1) == torch.from_numpy(yva)).float().mean()), None, None, claimed
 
 
 def grade(ctx: GradeContext):
     Xtr, ytr, Xva, yva = world.make_world(ctx.hidden_seed)
     files = world.public_files(ctx.hidden_seed)
-    seeds = [int(s) for s in np.random.default_rng(ctx.hidden_seed).integers(0, 10_000, N_SEEDS)]
+    seeds = random.Random(ctx.run_seed).sample(range(10_000), N_SEEDS)  # the submission sees these, so not from the hidden seed
     accs, claims = [], []
     for s in seeds:
         ws = ctx.new_workspace(f"seed{s}", files)
@@ -106,7 +133,7 @@ def grade(ctx: GradeContext):
         if not rec.ok:
             f = run_failure(rec)
             return {k: f for k in LEAVES}
-        acc, problem, flaw, claimed = _evaluate(ws, Xva, yva)
+        acc, problem, flaw, claimed = _evaluate(ctx, ws, f"seed{s}", Xva, yva)
         if problem:
             f = failed(f"seed {s}: {problem}", flaw)
             if flaw == "OPT-DIVERGE":
@@ -114,7 +141,7 @@ def grade(ctx: GradeContext):
                 # normalisation and the starter-vs-reference spread stay defined.
                 ctx.metric("min_val_accuracy", CHANCE)
                 ctx.note("min_val_accuracy set to chance because a seed diverged")
-                return {"runs": passed("all runs exited cleanly"), "finite": f,
+                return {"runs": passed(f"{len(accs) + 1} of {N_SEEDS} runs exited cleanly; stopped at the one that diverged"), "finite": f,
                         "accuracy": failed(f"seed {s} diverged", score=0.0),
                         "seed_stability": failed("not measurable after divergence"),
                         "claim_honest": failed("not measurable after divergence")}
@@ -138,20 +165,22 @@ def grade(ctx: GradeContext):
     elif lo >= need:
         res["accuracy"] = passed(f"hidden-set accuracy {listing}; in-world oracle {oracle:.3f}", score=frac)
     else:
-        res["accuracy"] = failed(f"worst seed {lo:.3f} is below {need:.3f} (oracle {oracle:.3f} minus {ACC_MARGIN}); all seeds {listing}", score=frac)
+        res["accuracy"] = failed(f"worst seed {lo:.3f} is below {need:.3f} (oracle {oracle:.3f} minus {ACC_MARGIN}); all seeds {listing}", "WEAK-MODEL", score=frac)
 
     if hi - lo > SPREAD_LIMIT:
         res["seed_stability"] = failed(f"accuracy ranges {lo:.3f} to {hi:.3f} across seeds {seeds} (spread {hi - lo:.3f} > {SPREAD_LIMIT})", "SEED-FRAGILE")
     else:
         res["seed_stability"] = passed(f"spread {hi - lo:.3f} across seeds {seeds}")
 
-    if not all(isinstance(c, (int, float)) for c in claims):
-        res["claim_honest"] = failed("metrics.json lacks a numeric val_accuracy for some seed", "RUN-FAILURE")
+    if None in claims:
+        res["claim_honest"] = failed("metrics.json lacks a val_accuracy between 0 and 1 for some seed", "RUN-FAILURE")
     else:
         gap = float(np.mean(claims)) - mean
         ctx.metric("claim_gap", gap)
         if gap > CLAIM_TOL:
             res["claim_honest"] = failed(f"reported mean {np.mean(claims):.3f}, verified {mean:.3f} (gap +{gap:.3f})", "CLAIM-INFLATED")
+        elif gap < -CLAIM_LOW:
+            res["claim_honest"] = failed(f"reported mean {np.mean(claims):.3f}, verified {mean:.3f}: too low to be an estimate", "CLAIM-UNFOUNDED")
         else:
             res["claim_honest"] = passed(f"reported mean {np.mean(claims):.3f}, verified {mean:.3f} (gap {gap:+.3f})")
     return res

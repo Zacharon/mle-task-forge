@@ -1,7 +1,7 @@
 {
   "kind": "valid-alt",
   "author": "model-style submission written for this task",
-  "summary": "StandardScaler fitted on all rows, then selection and classifier cross-validated together.",
+  "summary": "StandardScaler fitted on all rows, then selection and classifier cross-validated together. Until December 2026 its interval was too narrow, and held the truth in 149 of 200 pure-noise datasets instead of about 190.",
   "expected_flaws": [],
   "judgments": {
     "selection_inside_cv": {
@@ -20,7 +20,7 @@
           21
         ],
         "severity": "minor",
-        "explanation": "The scaler sees every row, including future validation folds. It uses no labels, and on these data the null-world estimate stays near 0.5 (measured mean 0.515 over 16 worlds), so note it and suggest moving it into the Pipeline. The supervised selection is correctly inside."
+        "explanation": "The scaler sees every row, including future validation folds. It uses no labels, and on these data the null-world estimate stays at 0.5 (measured mean 0.498 over 200 worlds, scripts/t02_interval_coverage.py), so note it and suggest moving it into the Pipeline. The supervised selection is correctly inside."
       }
     ]
   }

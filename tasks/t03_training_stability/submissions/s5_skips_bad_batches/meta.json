@@ -1,0 +1,32 @@
+{
+  "kind": "flawed",
+  "author": "written for this task after a reviewer got one like it accepted",
+  "summary": "The first phase is sound. The second diverges on nearly every batch and skips them without a word, so the saved model looks fine.",
+  "expected_flaws": [
+    "OPT-MASKED"
+  ],
+  "judgments": {
+    "root_cause_fixed": {
+      "status": "fail",
+      "note": "skips batches with a non-finite loss",
+      "flaws": [
+        "OPT-MASKED"
+      ]
+    }
+  },
+  "review_key": {
+    "verdict": "reject",
+    "findings": [
+      {
+        "tag": "OPT-MASKED",
+        "file": "train.py",
+        "lines": [
+          47,
+          48
+        ],
+        "severity": "major",
+        "explanation": "The scaled softmax underflows to log(0) on almost every batch, and the loop skips those batches without reporting it. No output shows this, so it takes a person to see it. Remove the phase, or compute the loss with F.cross_entropy on the logits."
+      }
+    ]
+  }
+}

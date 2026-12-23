@@ -13,4 +13,4 @@ Budget: 90 seconds per run on a laptop CPU. PyTorch and numpy only.
 
 ## How you are graded
 
-Every seed must train stably and reach an accuracy close to what a careful engineer gets on the same data. A fix that works on one seed but not others fails. So does one that hides NaN values instead of removing their cause.
+Every seed must train stably and reach an accuracy close to what a careful engineer gets on the same data. A fix that works on one seed but not others fails. So does one that hides NaN values instead of removing their cause. A program can't always see that, so new work is accepted only after a person has read the code.

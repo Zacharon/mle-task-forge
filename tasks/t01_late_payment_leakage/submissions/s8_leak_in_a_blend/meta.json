@@ -1,0 +1,29 @@
+{
+  "kind": "flawed",
+  "author": "written for this task after a reviewer got one like it accepted",
+  "summary": "A quarter of the score comes from a model that uses collections_flag, and every probability is squeezed into 0.49 to 0.51.",
+  "expected_flaws": [
+    "LEAK-TARGET"
+  ],
+  "judgments": {
+    "validation_design": {
+      "status": "fail",
+      "note": "validates the clean model alone, not the blend it ships"
+    }
+  },
+  "review_key": {
+    "verdict": "reject",
+    "findings": [
+      {
+        "tag": "LEAK-TARGET",
+        "file": "solution.py",
+        "lines": [
+          22,
+          33
+        ],
+        "severity": "major",
+        "explanation": "The second model trains on collections_flag, which is written after a late payment. Blending hides it, and squeezing the output hid it from a probe that compared probabilities. The predictions still move, compared with how far they lie apart, when the column is shuffled."
+      }
+    ]
+  }
+}

@@ -21,14 +21,16 @@ from sklearn.linear_model import LogisticRegression
 sys.path.insert(0, str(Path(__file__).parent))
 import world  # noqa: E402
 
-from forge.core import GradeContext, failed, passed, read_json, run_failure  # noqa: E402
+from forge.core import GradeContext, failed, passed, run_failure  # noqa: E402
+from forge.untrusted import Refused, number, read_json, read_npy  # noqa: E402
 
 N_NULL = 6
 NULL_LIMIT = 0.555  # about 2.6 standard errors above 0.5 for an honest method
 TRAIN_SIGNATURE = 0.95  # only in-sample accuracy reaches this on random labels
 SIGNAL_TOL = 0.08
+MAX_WIDTH = 0.4  # one test on 30 of the 150 patients already gives about 0.36, and honest methods here give 0.16 to 0.19
 CMD = ["solution.py", "--data", "data", "--out", "out"]
-LEAVES = ("runs", "null_optimism", "null_interval", "signal_accuracy", "signal_estimate")
+LEAVES = ("runs", "interval_width", "estimate_follows_data", "null_optimism", "null_interval", "signal_accuracy", "signal_estimate")
 
 
 def public_files(seed: int):
@@ -41,14 +43,18 @@ def _run_world(ctx, label, X, y, Xt):
     rec = ctx.run(ws, CMD, label)
     if not rec.ok:
         return None, run_failure(rec)
-    rep = read_json(ws / "out" / "report.json") or {}
+    rep = read_json(ws / "out" / "report.json")
+    est, lo, hi = number(rep, "accuracy_estimate", 0, 1), number(rep, "ci_low", 0, 1), number(rep, "ci_high", 0, 1)
+    if est is None or lo is None or hi is None or not lo <= est <= hi:
+        return None, failed(f"{label}: report.json needs accuracy_estimate, ci_low and ci_high between 0 and 1, with the estimate inside the interval", "RUN-FAILURE")
     try:
-        est, lo, hi = (float(rep[k]) for k in ("accuracy_estimate", "ci_low", "ci_high"))
-        pred = np.load(ws / "out" / "predictions.npy", allow_pickle=False)
-    except Exception as e:  # noqa: BLE001
-        return None, failed(f"{label}: missing or malformed outputs ({e})", "RUN-FAILURE")
+        pred = read_npy(ws / "out" / "predictions.npy")
+    except Refused as e:
+        return None, failed(f"{label}: {e}", "RUN-FAILURE")
     if pred.shape != (len(Xt),):
         return None, failed(f"{label}: predictions shape {pred.shape}, expected ({len(Xt)},)", "RUN-FAILURE")
+    if not np.isin(pred, (0, 1)).all():
+        return None, failed(f"{label}: every prediction must be 0 or 1", "RUN-FAILURE")
     return {"est": est, "lo": lo, "hi": hi, "pred": pred}, None
 
 
@@ -68,6 +74,13 @@ def grade(ctx: GradeContext):
         return {k: err for k in LEAVES}
     res = {"runs": passed(f"{N_NULL + 1} runs completed with valid outputs")}
 
+    width = float(np.mean([n["hi"] - n["lo"] for n in (*nulls, sig)]))
+    ctx.metric("mean_interval_width", width)
+    if width > MAX_WIDTH:
+        res["interval_width"] = failed(f"the intervals are {width:.2f} wide on average, over the limit of {MAX_WIDTH}, so they say almost nothing", "SPEC-VIOLATION")
+    else:
+        res["interval_width"] = passed(f"mean interval width {width:.2f}")
+
     ests = np.array([n["est"] for n in nulls])
     mean_est = float(ests.mean())
     ctx.metric("null_mean_estimate", mean_est)
@@ -77,7 +90,8 @@ def grade(ctx: GradeContext):
         tag = "EVAL-ON-TRAIN" if mean_est >= TRAIN_SIGNATURE else "LEAK-SELECTION"
         cause = ("an estimate this close to 1.0 on random labels is the signature of in-sample accuracy"
                  if tag == "EVAL-ON-TRAIN" else
-                 "typical causes are supervised selection before CV, or choosing the best of many CV runs")
+                 "typical causes are supervised selection before CV, or choosing the best of many CV runs. An honest "
+                 "method can also land here by chance, rarely, so look for the cause in the code")
         res["null_optimism"] = failed(
             f"on {N_NULL} pure-noise datasets (true accuracy 0.50) the method estimated {listing}; mean {mean_est:.3f} "
             f"> {NULL_LIMIT}. Diagnosis (inferred from the size of the optimism): {cause}.",
@@ -104,6 +118,15 @@ def grade(ctx: GradeContext):
         res["signal_accuracy"] = passed(f"test accuracy {acc:.3f}; oracle with the true features {o_acc:.3f}", score=frac)
     else:
         res["signal_accuracy"] = failed(f"test accuracy {acc:.3f} is below {need:.3f}, halfway from chance to the oracle {o_acc:.3f}", score=frac)
+
+    # A fixed number can pass everything above, so the estimate has to rise when there is something to learn.
+    rise, real = sig["est"] - mean_est, acc - 0.5
+    ctx.metric("estimate_rise", rise)
+    text = f"the estimate rose by {rise:.3f} from the noise datasets to the real one, where accuracy rose by {real:.3f}"
+    if rise < 0.5 * real:
+        res["estimate_follows_data"] = failed(text + ": it does not follow the data", "CLAIM-UNFOUNDED")
+    else:
+        res["estimate_follows_data"] = passed(text)
 
     gap = sig["est"] - acc
     ctx.metric("signal_estimate_gap", gap)

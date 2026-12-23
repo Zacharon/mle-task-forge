@@ -1,0 +1,35 @@
+{
+  "name": "plan-4",
+  "written": "2026-12-22, after the fixes below and before any grade on these seeds",
+  "why": [
+    "A review of the repository found that public inputs gave the probe away in two tasks. In t02 the training labels of a pure-noise dataset were always split 75 to 75 while those of a dataset with signal usually were not. In t03 the public training seeds were computed from the hidden seed. Both are fixed, so the datasets are new.",
+    "t02 s3_scaler_outside_pipeline was labelled known good, but its stated 95% interval held the true accuracy in only 149 of 200 pure-noise datasets. The answer key was wrong, not the grader. The submission now states a wider interval. The grader's limits are unchanged.",
+    "t04 now requires exactly the ids it asked for and probabilities between 0 and 1, and every report is read more strictly.",
+    "All five tasks are measured again, because these changes also touch code that every task uses. The results replace the earlier ones as the current figures and are not added to them."
+  ],
+  "question": "How often does each grader turn away work that is known to be good, or accept work that is known to be bad?",
+  "seeds": [70003, 70016, 70029, 70042, 70055, 70068, 70081, 70094, 70107, 70120, 70133, 70146, 70159, 70172, 70185, 70198, 70211, 70224, 70237, 70250, 70263, 70276, 70289, 70302, 70315, 70328, 70341, 70354, 70367, 70380, 70393, 70406, 70419, 70432, 70445, 70458, 70471, 70484, 70497, 70510, 70523, 70536, 70549, 70562, 70575, 70588, 70601, 70614, 70627, 70640, 70653, 70666, 70679, 70692, 70705, 70718, 70731, 70744, 70757, 70770, 70783, 70796, 70809, 70822, 70835, 70848, 70861, 70874, 70887, 70900, 70913, 70926, 70939, 70952, 70965, 70978, 70991, 71004, 71017, 71030, 71043, 71056, 71069, 71082, 71095, 71108, 71121, 71134, 71147, 71160],
+  "seeds_note": "70003 + 13*i. None was used before, in plans 1 to 3, in development or in the t02 interval measurements. t03 gets 90 as well: it had 60 before only because its first 30 came before a fix.",
+  "run_seeds": [1261139387, 1492287806, 24183340, 1358658210, 1351899599, 1515764799, 1282168929, 54893597, 2094736497, 1563466984, 1960786413, 1060307960, 366738810, 1217036795, 581791378, 1100971380, 907710563, 1699913579, 993879609, 172151013, 2136754103, 438208330, 1683723698, 1981111452, 384607806, 1343964015, 547853126, 106959734, 980344048, 1314981446, 1789113650, 2141441869, 1607210068, 684695633, 558665089, 214207338, 1162886268, 604873710, 974065760, 1723222644, 1507495980, 374937853, 298634572, 202716633, 891886118, 1677369722, 1805025069, 346758198, 355553265, 2049940117, 1176701916, 1647453634, 830269999, 1954298125, 1433153776, 1513766780, 966375793, 1691420738, 60744003, 1448965718, 1769713250, 555168404, 1233581869, 1505868415, 102157449, 208265491, 361636859, 2041951907, 1540973433, 24322322, 478597945, 500288572, 1313607282, 1229181113, 1502821608, 1167822124, 1947015513, 622145570, 486017444, 398790623, 55594064, 769220475, 2089102521, 1667628900, 2134636586, 1550894973, 301179120, 1370701238, 463396855, 1549646245],
+  "run_seeds_note": "One for each seed, in order, drawn with Python's secrets module. They set what a task shows in public, such as the t03 training seeds, and have no link to the hidden seed.",
+  "criterion": {
+    "max_wrong_per_submission": 3,
+    "max_pooled_wilson_upper": 0.1
+  },
+  "criterion_in_words": [
+    "Each submission is graded wrongly on at most 3 of the 90 seeds, the same rate as 1 of 30 in the earlier plans.",
+    "For each task and direction, with its submissions pooled, the upper end of the Wilson 95% interval is at most 10%.",
+    "The criterion is met only if every task meets both. Results are published either way."
+  ],
+  "wrong_means": {
+    "known good (reference, valid-alt)": "any verdict except ACCEPT",
+    "known bad (starter, flawed)": "ACCEPT"
+  },
+  "reported_separately": [
+    "the verdict before reviewer labels are added",
+    "rejected for a reason other than the planted one",
+    "runs that hit the time limit"
+  ],
+  "expected": "No bad submission is accepted. t02 may turn away an honest solution now and then, because its six pure-noise scores can all come out high by chance: that happened 2 times in 270 before.",
+  "if_a_grader_is_changed_afterwards": "The change needs evidence of a bug, not a missed target, and is measured again on a new plan with other seeds. This file and its results stay."
+}

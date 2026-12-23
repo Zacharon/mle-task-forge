@@ -3,8 +3,9 @@
   "author": "model-style submission written for this task",
   "summary": "All three bugs fixed, then lr raised to 0.5 with momentum 0.9 and clipping removed. Quality depends on the seed.",
   "expected_flaws": [
-    "SEED-FRAGILE"
+    "WEAK-MODEL"
   ],
+  "expected_flaws_note": "What the grader can measure on every world. All 60 runs in error-rate plans 1 and 2 missed the accuracy target; on 9 of them the three seeds were equally bad, so SEED-FRAGILE was not named. It was the expected flaw until 2026-12-22 and is still the cause a reviewer should name.",
   "judgments": {
     "root_cause_fixed": {
       "status": "fail",

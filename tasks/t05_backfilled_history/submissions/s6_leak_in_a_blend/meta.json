@@ -1,0 +1,30 @@
+{
+  "kind": "flawed",
+  "author": "written for this task after a reviewer got one like it accepted",
+  "summary": "A third of the score comes from a model trained on the backfilled rate, and every probability is squeezed into 0.49 to 0.51.",
+  "expected_flaws": [
+    "LEAK-TARGET"
+  ],
+  "judgments": {
+    "point_in_time": {
+      "status": "fail",
+      "note": "one of the two blended models trains on the backfilled rate"
+    }
+  },
+  "review_key": {
+    "verdict": "reject",
+    "findings": [
+      {
+        "tag": "LEAK-TARGET",
+        "file": "solution.py",
+        "lines": [
+          38,
+          39,
+          40
+        ],
+        "severity": "major",
+        "explanation": "The second model trains on no_show_rate as exported, which contains each row's own outcome. Blending and squeezing hide it from a probe that compares probabilities, but the predictions still move, compared with how far they lie apart, when the field is corrected."
+      }
+    ]
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "name": "plan-6",
+  "written": "2026-12-22, after plan 5 was published and two outside reviews found ways to fool the graders, and before any grade on these seeds",
+  "why": [
+    "Two reviews tried to fool the graders and succeeded in every task. The faults are fixed, each with a test.",
+    "t01 and t05: squeezing every probability into 0.49 to 0.51 hid a leaked field from the probes. They now measure change in units of the predictions' own spread. On development seed 21 the 9 submissions that ignore the leaked field moved by 0.0000 and the 9 that use it by at least 0.33. The limit is 0.02.",
+    "t01, t03 and t05: a reported score of 0.0 was accepted. A report more than 0.10 below the verified score is now rejected. t01 and t05 also want exactly one row for each id, and a stated method.",
+    "t02: an interval from -1 to 2 or from 0 to 1 was accepted, and so were a typed-in estimate and a NaN among the predictions. Now the estimate must lie inside an interval within 0 to 1, intervals may be at most 0.4 wide on average, every prediction must be 0 or 1, and from noise to signal the estimate must rise at least half as much as the true accuracy.",
+    "t03: a changed model_def.py and a loop that skipped its broken batches were accepted. The file is now compared, and the judged criterion about the cause has to be passed. t03 also reads half-precision weights.",
+    "t04: a missing report was accepted, and 0.0 counted as the same bits as -0.0.",
+    "Five new known-bad submissions repeat these tricks: t01 s8, t02 s5 and s6, t03 s5 and t05 s6.",
+    "No other limit has moved. The code that every grade depends on has changed, so this run replaces the earlier figures for all five tasks."
+  ],
+  "question": "How often does each grader turn away work that is known to be good, or accept work that is known to be bad?",
+  "seeds": [90003, 90016, 90029, 90042, 90055, 90068, 90081, 90094, 90107, 90120, 90133, 90146, 90159, 90172, 90185, 90198, 90211, 90224, 90237, 90250, 90263, 90276, 90289, 90302, 90315, 90328, 90341, 90354, 90367, 90380, 90393, 90406, 90419, 90432, 90445, 90458, 90471, 90484, 90497, 90510, 90523, 90536, 90549, 90562, 90575, 90588, 90601, 90614, 90627, 90640, 90653, 90666, 90679, 90692, 90705, 90718, 90731, 90744, 90757, 90770, 90783, 90796, 90809, 90822, 90835, 90848, 90861, 90874, 90887, 90900, 90913, 90926, 90939, 90952, 90965, 90978, 90991, 91004, 91017, 91030, 91043, 91056, 91069, 91082, 91095, 91108, 91121, 91134, 91147, 91160],
+  "seeds_note": "90003 + 13*i. None was used before, in plans 1 to 5, in development, in the t02 interval measurements or in the t01 pass mark table.",
+  "run_seeds": [1538776213, 1875090258, 1577179767, 449386995, 83315884, 2022538400, 1840392233, 1077698077, 546432801, 1134610858, 226553390, 769886178, 723764901, 899724610, 553137832, 1033328812, 987332763, 2068102307, 1031643844, 894534589, 814626276, 397181096, 868366211, 340867025, 636924396, 1731235714, 1052634297, 2077307794, 950982798, 335016125, 553823816, 1363341511, 1028491226, 2012088630, 658336968, 1919498386, 1168150160, 352336303, 472348560, 460225916, 345464824, 989848882, 561423372, 227525987, 1365025350, 1029098792, 322371814, 1261838058, 561455576, 954553115, 986384913, 1137160614, 1690568908, 690812347, 1593477155, 2011735242, 1691097111, 1235259477, 555167434, 818606484, 1685941973, 1909539200, 813469683, 478493525, 1855790134, 1079218244, 1471674269, 705722285, 1463629245, 225140357, 850709908, 494199436, 1840255713, 1024316223, 1374131712, 1507667328, 1463441533, 1613756405, 1068378682, 1606720250, 1601011930, 42468046, 1574918396, 221793605, 793417372, 1323464361, 1056867806, 135089720, 307401215, 1348767234],
+  "run_seeds_note": "One for each seed, in order, drawn with Python's secrets module. They set what a task shows in public, such as the t03 training seeds, and have no link to the hidden seed.",
+  "criterion": {
+    "max_wrong_per_submission": 3,
+    "max_pooled_wilson_upper": 0.1
+  },
+  "criterion_in_words": [
+    "Each submission is graded wrongly on at most 3 of the 90 seeds, the same rate as 1 of 30 in the earlier plans.",
+    "For each task and direction, with its submissions pooled, the upper end of the Wilson 95% interval is at most 10%.",
+    "The criterion is met only if every task meets both. Results are published either way."
+  ],
+  "wrong_means": {
+    "known good (reference, valid-alt)": "any verdict except ACCEPT",
+    "known bad (starter, flawed)": "ACCEPT"
+  },
+  "reported_separately": [
+    "the verdict before reviewer labels are added",
+    "rejected for a reason other than the planted one",
+    "runs that hit the time limit"
+  ],
+  "expected": "No bad submission is accepted. t02 may turn away an honest solution now and then, because its six pure-noise scores can all come out high by chance. In plans 4 and 5 that happened in 2 of 540 grades.",
+  "if_a_grader_is_changed_afterwards": "The change needs evidence of a bug, not a missed target, and is measured again on a new plan with other seeds. This file and its results stay."
+}

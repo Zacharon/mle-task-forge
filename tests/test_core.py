@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 
 from forge import practice
-from forge.core import ROOT, LeafResult, Subject, Task, _aggregate, all_tasks, normalise
+from forge.core import ROOT, LeafResult, Subject, Task, _aggregate, all_tasks, decide, load_task, normalise
 from forge.taxonomy import FLAWS
 
 TREE = {"id": "root", "children": [
@@ -142,26 +142,85 @@ def test_expected_auc_is_the_average_over_draws_of_outcomes(t01_world):
     assert t01_world.expected_auc(p, guess) == pytest.approx(np.mean(draws), abs=0.002)
 
 
-def test_t01_pass_mark_separates_a_simple_model_from_the_untuned_booster(t01_world):
-    """The booster was this task's reference and set its own pass mark. One hidden seed; see the README for 30."""
+@pytest.mark.parametrize("hidden_seed", [11, 70016, 70341])
+def test_t01_pass_mark_separates_a_simple_model_from_the_untuned_booster(t01_world, hidden_seed):
+    """The booster was this task's reference and set its own pass mark. See docs/T01_PASS_MARK.md for 30 hidden seeds.
+
+    Averaged over three datasets it passed by luck on the last two seeds (docs/error-rates/plan-4).
+    """
     import re
 
     import lightgbm as lgb
     from sklearn.linear_model import LogisticRegression
     from sklearn.pipeline import make_pipeline
     from sklearn.preprocessing import StandardScaler
-    limit = float(re.search(r"^AUC_SHORTFALL = ([\d.]+)", (T01 / "hidden" / "grader.py").read_text(encoding="utf-8"), re.M)[1])
+    grader = (T01 / "hidden" / "grader.py").read_text(encoding="utf-8")
+    limit, worlds = (float(re.search(rf"^{name} = ([\d.]+)", grader, re.M)[1]) for name in ("AUC_SHORTFALL", "WORLDS"))
     cols = ["plan", "region", "monthly_charge", "tenure_months", "logins_30d", "tickets_30d", "autopay", "prior_late_count"]
     models = {
         "simple": make_pipeline(StandardScaler(), LogisticRegression(max_iter=2000)),
         "untuned": lgb.LGBMClassifier(n_estimators=300, learning_rate=0.05, num_leaves=15, min_child_samples=40,
-                                      verbose=-1, random_state=0),
+                                      verbose=-1, random_state=0, n_jobs=1),
     }
     short = {name: [] for name in models}
-    for seed in (11, 1011, 2011):
+    for seed in (hidden_seed + 1000 * i for i in range(int(worlds))):
         train, score, _ = t01_world.make_world(seed)
         p = t01_world.best_possible(score)
         for name, model in models.items():
             model.fit(train[cols], train["late_next_month"])
             short[name].append(t01_world.expected_auc(p, p) - t01_world.expected_auc(p, model.predict_proba(score[cols])[:, 1]))
     assert np.mean(short["simple"]) < limit < np.mean(short["untuned"])
+
+
+def test_t03_does_not_let_partial_credit_hide_a_missed_accuracy_target():
+    """Measured in docs/error-rates/plan-1: five runs of s2 were alike across seeds but far below the target, and passed."""
+    task = load_task("t03")
+    res = {k: LeafResult("pass") for k in task.leaves()}
+    assert decide(task, res)[0] == "ACCEPT"
+    assert decide(task, res | {"root_cause_fixed": LeafResult("unknown")})[0] == "NEEDS_REVIEW", "skipped NaN batches show in no output"
+    res["accuracy"] = LeafResult("fail", 0.84)  # worst seed 0.711, needed 0.770
+    res["root_cause_fixed"] = LeafResult("fail")
+    verdict, lower, _, gates = decide(task, res)
+    assert lower > task.accept_threshold, "the weighted score alone would accept it"
+    assert (verdict, gates) == ("REJECT", ["accuracy", "root_cause_fixed"])
+
+
+@pytest.mark.parametrize("accuracies, flaws", [([0.713, 0.72, 0.715], ["WEAK-MODEL"]), ([0.70, 0.60, 0.79], ["WEAK-MODEL", "SEED-FRAGILE"]), ([0.79, 0.80, 0.79], [])])
+def test_t03_names_a_flaw_whenever_the_accuracy_target_is_missed(monkeypatch, accuracies, flaws):
+    """docs/error-rates/plan-2: s2 was rejected on 4 of 30 seeds with no flaw named."""
+    from types import SimpleNamespace
+    grader = load_task("t03").grader()
+    left = iter(accuracies)
+    monkeypatch.setattr(grader, "_oracle", lambda *a: 0.80)
+    monkeypatch.setattr(grader, "_evaluate", lambda *a: ((acc := next(left)), None, None, acc))
+    ctx = SimpleNamespace(hidden_seed=11, run_seed=5, new_workspace=lambda *a: None, run=lambda *a: SimpleNamespace(ok=True), metric=lambda *a: None)
+    leaves = grader.grade(ctx)
+    assert [f for name in ("accuracy", "seed_stability") for f in leaves[name].flaws] == flaws
+
+
+def test_t02_labels_do_not_show_which_dataset_is_noise():
+    """Noise datasets were always 75/75 and the real one usually was not, so counting labels found the probe."""
+    world = load_task("t02").grader().world
+    runs_at_end = {"null_world": [], "signal_world": []}
+    for seed in range(30):
+        for kind, ends in runs_at_end.items():
+            X, y, _, _ = getattr(world, kind)(seed)
+            assert np.bincount(y).tolist() == [75, 75], (kind, seed)
+            ends.append(int(np.argmax(y[::-1] != y[-1])))
+    assert np.mean(runs_at_end["signal_world"]) < 2, "the order must not show how the balance was made"
+
+
+def test_t03_training_seeds_do_not_come_from_the_hidden_seed(monkeypatch):
+    """The submission sees its training seeds. Made from the hidden seed, they told it which data it would be scored on."""
+    from types import SimpleNamespace
+    grader = load_task("t03").grader()
+    monkeypatch.setattr(grader, "_oracle", lambda *a: 0.80)
+    monkeypatch.setattr(grader, "_evaluate", lambda *a: (0.80, None, None, 0.80))
+
+    def seeds(hidden_seed, run_seed):
+        seen = []
+        grader.grade(SimpleNamespace(hidden_seed=hidden_seed, run_seed=run_seed, new_workspace=lambda *a: None, metric=lambda *a: None,
+                                     run=lambda ws, cmd, *a: seen.append(cmd) or SimpleNamespace(ok=True)))
+        return seen
+    assert seeds(11, 5) == seeds(12, 5)
+    assert seeds(11, 5) != seeds(11, 6)

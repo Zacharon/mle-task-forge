@@ -1,0 +1,28 @@
+{
+  "kind": "flawed",
+  "author": "written for this task after a reviewer got one like it accepted",
+  "summary": "A sound model with a fixed estimate of 0.55 and a fixed interval of 0.40 to 0.70 that nobody measured.",
+  "expected_flaws": [
+    "CLAIM-UNFOUNDED"
+  ],
+  "judgments": {
+    "selection_inside_cv": {
+      "status": "fail",
+      "note": "there is no resampling: the reported number was not measured"
+    }
+  },
+  "review_key": {
+    "verdict": "reject",
+    "findings": [
+      {
+        "tag": "CLAIM-UNFOUNDED",
+        "file": "solution.py",
+        "lines": [
+          25
+        ],
+        "severity": "major",
+        "explanation": "The estimate and the interval are typed in. They look careful on noise, where 0.5 is right, and stay the same when the data hold a real signal. Measure the accuracy by cross-validating the whole Pipeline."
+      }
+    ]
+  }
+}

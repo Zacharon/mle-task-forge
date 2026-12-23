@@ -24,7 +24,19 @@
             "id": "runs",
             "kind": "check",
             "gate": true,
-            "desc": "Runs on every world and writes predictions.npy and report.json"
+            "desc": "Runs on every world and writes predictions.npy and a report.json with values between 0 and 1"
+          },
+          {
+            "id": "interval_width",
+            "kind": "check",
+            "gate": true,
+            "desc": "Reported intervals are at most 0.4 wide on average"
+          },
+          {
+            "id": "estimate_follows_data",
+            "kind": "check",
+            "gate": true,
+            "desc": "From noise to real signal, the estimate rises at least half as much as the true accuracy"
           }
         ]
       },
